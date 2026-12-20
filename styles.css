@@ -123,7 +123,7 @@ div:has([data-testid$="-follow"], [data-testid$="-unfollow"]) > .twblock-btn-con
    輪郭 rgba(255,255,255,.15)。ライトでも同じ比率で黒から作られる */
 
 /* ボタン: 下のエンゲージメント行の Grok・ブックマーク・共有と同じ形にする（2026-12 実測）。
-   36px の枠を隙間なく並べ（中心どうし 36px）、アイコン 18.75px、色 --x-fg-secondary。
+   36px の枠を隙間なく並べ（中心どうし 36px）、アイコン 18.75px。
    ⋯ は 32px で行の gap-1（4px）の右にあり、中心が下の共有の 1px 左に来る。
    右に -3px 寄せると、こちらの2つが下の Grok・ブックマークと同じ列に並ぶ。
    変数の無い版（2026-10 のログアウト版）では行の文字色を継ぐ。
@@ -138,8 +138,9 @@ div:has([data-testid$="-follow"], [data-testid$="-unfollow"]) > .twblock-btn-con
   height: 36px;
 }
 
+/* 色はヘッダーの ⋯ と同じ --x-fg-tertiary（classic でもヘッダーのアイコンは ⋯ と同じ色だった） */
 .twblock-btn-container.twblock-tweet.twblock-xweb .twblock-btn:not(:hover):not(.twblock-success) {
-  color: var(--x-fg-secondary, currentColor);
+  color: var(--x-fg-tertiary, currentColor);
 }
 
 .twblock-btn-container.twblock-tweet.twblock-xweb .twblock-btn svg {
@@ -159,30 +160,23 @@ div:has([data-testid$="-follow"], [data-testid$="-unfollow"]) > .twblock-btn-con
   margin: -18px;
 }
 
-/* 会話の本体: ヘッダーに X の Grok が ⋯ と並ぶ（どちらも 32px の枠・gap-1）。
-   枠と間隔はそれに合わせて [Grok][ブロック][ミュート][⋯] を 36px おきに並べる。
-   アイコンは Grok（16px で枠いっぱいの絵）と同じ大きさに見えるよう、絵に余白のある
-   ブロック/ミュートは一覧と同じ 18.75px にする（16px だと 12px ほどに見えて小さい） */
+/* 会話の本体: ヘッダーに X の Grok が ⋯ と並ぶ（X はここだけ 32px の枠・16px のアイコン）。
+   一覧と同じ形（36px の枠・18.75px）にそろえ、上に並ぶ投稿の列とも合わせる。
+   ⋯ の右の余白が一覧より 3px 狭い（-me-0.5 と -me-[5px]）ので、一覧の -3px より 3px 多く
+   右へ寄せる。左の -2px で Grok との間も 36px おきにする（行の gap-1 が 4px） */
 .twblock-btn-container.twblock-tweet.twblock-xweb.twblock-xweb-compact {
-  gap: 4px;
-  margin: -8px 0;
+  margin: -10px -6px -10px -2px;
 }
 
-.twblock-btn-container.twblock-tweet.twblock-xweb.twblock-xweb-compact .twblock-btn {
-  width: 32px;
-  height: 32px;
-}
-
-.twblock-btn-container.twblock-tweet.twblock-xweb.twblock-xweb-compact .twblock-btn svg {
+/* 同じ行の X の Grok も、一覧の Grok と同じ 18.75px・⋯ と同じ色にする
+   （Grok だけ小さく・明るく見えないように。ホバーの色は X のまま） */
+div:has(> .twblock-btn-container.twblock-xweb-compact) > span:not(.twblock-btn-container) button svg {
   width: 18.75px;
   height: 18.75px;
 }
 
-.twblock-btn-container.twblock-tweet.twblock-xweb.twblock-xweb-compact .twblock-btn::before,
-.twblock-btn-container.twblock-tweet.twblock-xweb.twblock-xweb-compact .twblock-btn::after {
-  width: 32px;
-  height: 32px;
-  margin: -16px;
+div:has(> .twblock-btn-container.twblock-xweb-compact) > span:not(.twblock-btn-container) button:not(:hover) {
+  color: var(--x-fg-tertiary, currentColor);
 }
 
 /* 畳んだ投稿のバー。投稿の余白は外側の entry（px-horizontal py-vertical）が持つので、
