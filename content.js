@@ -271,10 +271,18 @@
     };
   }
 
+  // アイコンはどちらの画面のメニューから取ったかも覚える。classic と x-web では
+  // X 自身のアイコンの形が違うので、今の画面のものでなければ取り直す
+  function currentIconUi() {
+    return document.getElementById('react-root') ? 'classic' : 'xweb';
+  }
+  let iconsUi = '';
+
   function persistIcons() {
     store.set({
       icons: {
         version: ICON_CACHE_VERSION,
+        ui: iconsUi,
         block: BLOCK_ICON,
         mute: MUTE_ICON,
         signatures: getStoredIconSignatures(),
@@ -670,7 +678,10 @@
         if (data.icons.block) BLOCK_ICON = data.icons.block;
         if (data.icons.mute) MUTE_ICON = data.icons.mute;
         loadStoredIconSignatures(data.icons.signatures);
-        iconsExtracted = Boolean(BLOCK_ICON && MUTE_ICON);
+        // ui の無い記録は x-web が配られる前に classic で取ったもの
+        iconsUi = data.icons.ui || 'classic';
+        // 別の画面のアイコンは取り直すまでのつなぎに使う
+        iconsExtracted = Boolean(BLOCK_ICON && MUTE_ICON) && iconsUi === currentIconUi();
       }
     });
   }
@@ -747,10 +758,13 @@
     snapshot.muteSignatureCount = MUTE_ICON_SIGNATURES.size;
     recordIconDebugSnapshot(snapshot);
 
-    const changed = (foundBlock && nextBlockIcon !== BLOCK_ICON) || (foundMute && nextMuteIcon !== MUTE_ICON);
+    const ui = currentIconUi();
+    const changed = (foundBlock && nextBlockIcon !== BLOCK_ICON) || (foundMute && nextMuteIcon !== MUTE_ICON) ||
+      (foundBlock && foundMute && iconsUi !== ui);
     if (foundBlock) BLOCK_ICON = nextBlockIcon;
     if (foundMute) MUTE_ICON = nextMuteIcon;
-    iconsExtracted = Boolean(BLOCK_ICON && MUTE_ICON);
+    if (foundBlock && foundMute) iconsUi = ui;
+    iconsExtracted = Boolean(BLOCK_ICON && MUTE_ICON) && iconsUi === ui;
     if (changed) {
       persistIcons();
       replaceAllButtonIcons();
@@ -763,6 +777,7 @@
   let extractStarted = false;
   function extractIconsOnce() {
     if (iconsExtracted || extractStarted) return;
+    if (currentIconUi() === 'xweb') { extractXwebIconsOnce(); return; }
 
     // アイコン抽出は caret を自分でクリックし、閉じるために Escape を撃つ。
     // 入力中に走らせると焦点を奪い、Escape が投稿欄に入ってしまう。後回しにする
@@ -850,6 +865,97 @@
       closeMenu();
       setTimeout(finish, 200);
     }, 3000);
+  }
+
+  // x-web: ⋯ は base-ui のメニューで、body 直下のポータルに [role="menu"] として出る
+  // （#layers も data-testid="caret" も無い）。開いている間だけメニューを見えなくし、
+  // アイコンを取ったら焦点のある要素に Escape を投げて閉じる（実物で確認済み）
+  const triedXwebMenus = new WeakSet();
+  function extractXwebIconsOnce() {
+    if (isComposing()) {
+      if (++extractRetries <= 20) setTimeout(extractIconsOnce, 3000);
+      return;
+    }
+    // 自分の投稿のメニューには Block/Mute が無く、ブロック/ミュート済みの人のは
+    // 「解除」になっていて拾えない。引用カードには ⋯ が無い
+    const me = getMyScreenName();
+    let more = null;
+    for (const article of document.querySelectorAll(XWEB_ARTICLE_SELECTOR)) {
+      if (article.parentElement.closest('article')) continue;
+      const author = extractXwebAuthor(article);
+      if (!author || (me && nameKey(author) === nameKey(me))) continue;
+      if (primaryAction(getUserState(author))) continue;
+      more = findXwebMoreButton(article);
+      if (more && !triedXwebMenus.has(more)) break;
+      more = null;
+    }
+    // 使う人がメニューを開いているときは触らない（そちらはパッシブ取得が拾う）
+    if (!more || document.querySelector('[role="menu"]')) {
+      if (++extractRetries <= 5) setTimeout(extractIconsOnce, 2000);
+      return;
+    }
+
+    extractStarted = true;
+    triedXwebMenus.add(more);
+    const hide = document.createElement('style');
+    hide.textContent = '[role="presentation"]:has(> [role="menu"]) { visibility: hidden !important; }';
+    (document.head || document.documentElement).appendChild(hide);
+
+    const menuItems = () => document.querySelectorAll('[role="menu"] [role="menuitem"]');
+    const closeMenu = () => {
+      const target = document.activeElement || document.body;
+      const opts = { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true };
+      target.dispatchEvent(new KeyboardEvent('keydown', opts));
+      target.dispatchEvent(new KeyboardEvent('keyup', opts));
+    };
+    let extracted = false;
+    let finished = false;
+    let poll = null;
+    let hardTimeout = null;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      clearInterval(poll);
+      clearTimeout(hardTimeout);
+      // Escape が効かずに残っていたら、⋯ をもう一度押して閉じる（トリガーは開閉の切替）
+      if (menuItems().length) more.click();
+      hide.remove();
+      // base-ui は閉じると ⋯ に焦点を戻す。押していないボタンに焦点の輪を残さない
+      if (document.activeElement === more) more.blur();
+      // 片方しか拾えなかったら、別の投稿でもう一度
+      if (!iconsExtracted && ++extractRetries <= 5) {
+        extractStarted = false;
+        setTimeout(extractIconsOnce, 2000);
+      }
+    };
+    poll = setInterval(() => {
+      const items = menuItems();
+      if (!extracted) {
+        if (!items.length) return;
+        extracted = true;
+        extractIconsFromMenuItems(items);
+        closeMenu();
+        setTimeout(closeMenu, 300);
+        return;
+      }
+      if (!items.length) finish();
+    }, 50);
+    hardTimeout = setTimeout(() => {
+      closeMenu();
+      setTimeout(finish, 200);
+    }, 3000);
+    more.click();
+  }
+
+  // x-web のパッシブ取得: 使う人が ⋯ を開いたときにも拾う（classic の #layers 監視の代わり）
+  let lastXwebMenu = null;
+  function captureXwebMenuIcons() {
+    const menu = document.querySelector('[role="menu"][data-open]');
+    if (!menu || menu === lastXwebMenu) return;
+    const items = menu.querySelectorAll('[role="menuitem"]');
+    if (!items.length) return;
+    lastXwebMenu = menu;
+    extractIconsFromMenuItems(items);
   }
 
   // 文字を打っている最中か。焦点が投稿欄にあるか、下書きが残っていれば触らない
@@ -1881,17 +1987,24 @@
     });
   }
 
-  // ---- x-web（ログアウト中に配られる新しいフロント） ----
+  // ---- x-web（新しいフロント。2026-12 からログイン中にも配られる） ----
   // 応答ヘッダーが x-server: x-web で、data-testid を1つも持たない。
-  // 投稿は [data-timeline-entry] > article で、引用カードは投稿の article の中に
-  // もう1段 [data-timeline-entry] > article として入る。一覧の entry は
-  // data-href="/<著者>/status/<id>" を持つ（会話ページの本体だけは持たない）
-  const XWEB_ARTICLE_SELECTOR = '[data-timeline-entry] > article';
+  // 投稿は「入れ物 > article」で、引用カードは投稿の article の中にもう1段
+  // 「入れ物 > article」として入る。一覧の入れ物は data-href="/<著者>/status/<id>"
+  // を持つ（会話ページの本体だけは持たない）。入れ物の印は版で違う:
+  //   ログアウト版（〜2026-10）: [data-timeline-entry]
+  //   ログイン版（2026-12 実測）: [data-navigation-stop]（一覧は role="article"、
+  //     引用は data-slot="embedded-tweet-frame"、会話の本体は data-href なし）
+  const XWEB_ENTRY_SELECTOR = '[data-timeline-entry], [data-navigation-stop]';
+  const XWEB_ARTICLE_SELECTOR = '[data-timeline-entry] > article, [data-navigation-stop] > article';
   const STATUS_PATH_RE = /^\/([A-Za-z0-9_]{1,15})\/status\/\d+$/;
 
+  function isXwebEntry(el) {
+    return Boolean(el && (el.hasAttribute('data-timeline-entry') || el.hasAttribute('data-navigation-stop')));
+  }
+
   function isXwebArticle(article) {
-    const entry = article.parentElement;
-    return Boolean(entry && entry.hasAttribute('data-timeline-entry'));
+    return isXwebEntry(article.parentElement);
   }
 
   // スマホ幅では投稿へのリンクが https://m.x.com/<著者>/status/<id>?launch_app_store=true
@@ -1918,7 +2031,7 @@
     if (own) return own;
     // 会話ページの本体: 日時のリンクが /<著者>/status/<id>。引用カードの中のリンクは除く
     for (const link of article.querySelectorAll('a[href*="/status/"]')) {
-      if (link.closest('[data-timeline-entry]') !== entry) continue;
+      if (link.closest(XWEB_ENTRY_SELECTOR) !== entry) continue;
       const author = statusAuthorFromHref(link.getAttribute('href'));
       if (author) return author;
     }
@@ -1929,11 +2042,21 @@
   // aria-haspopup="menu" を持つので、アイコン名で選ぶ。
   // リポストは元の投稿をもう1段 article で包むので、article ではなく
   // entry 単位で自分のものか見る（引用カードは別の entry なので除かれる）
+  // ログイン版はアイコンに名前（data-icon）が無い。ヘッダーの「もっと見る」は
+  // エンゲージメント行（[data-engagement-action]）より前にある最初のメニューボタン。
+  // 共有もメニューだが行の後ろにあるので除かれる
   function findXwebMoreButton(article) {
     const entry = article.parentElement;
     for (const icon of article.querySelectorAll('svg[data-icon="icon-more"]')) {
       const btn = icon.closest('button');
-      if (btn && btn.closest('[data-timeline-entry]') === entry) return btn;
+      if (btn && btn.closest(XWEB_ENTRY_SELECTOR) === entry) return btn;
+    }
+    const engagement = [...article.querySelectorAll('[data-engagement-action]')]
+      .find((el) => el.closest(XWEB_ENTRY_SELECTOR) === entry);
+    for (const btn of article.querySelectorAll('button[aria-haspopup="menu"]')) {
+      if (btn.closest(XWEB_ENTRY_SELECTOR) !== entry || btn.closest('.twblock-btn-container')) continue;
+      if (engagement && !(btn.compareDocumentPosition(engagement) & Node.DOCUMENT_POSITION_FOLLOWING)) return null;
+      return btn;
     }
     return null;
   }
@@ -1949,11 +2072,22 @@
   }
 
   // 引用カードには「もっと見る」が無い。アバターと名前の行の右端に置く
+  // 2026-12 のログイン版は名前がリンクでなく文字だけ。アバター（alt="@名前"）を含む
+  // x-middot-group（アバター・名前・日時）の親が行
   function placeXwebQuotedButtons(article, screenName) {
     const key = nameKey(screenName);
+    const entry = article.parentElement;
     let row = null;
     for (const link of article.querySelectorAll('a[href]')) {
       if (nameKey(link.getAttribute('href')) === '/' + key) { row = link.parentElement; break; }
+    }
+    if (!row) {
+      for (const img of article.querySelectorAll('img[alt^="@"]')) {
+        if (nameKey(img.getAttribute('alt').slice(1)) !== key || img.closest(XWEB_ENTRY_SELECTOR) !== entry) continue;
+        const group = img.closest('.x-middot-group');
+        if (group && article.contains(group.parentElement)) row = group.parentElement;
+        break;
+      }
     }
     if (!row || row === article || hasOwnContainer(row)) return;
     const buttons = createButtons(screenName);
@@ -1989,14 +2123,20 @@
   }
 
   // ---- x-web: ユーザー行・プロフィールの操作行・ホバーカード ----
-  // ログイン中の x-web はまだ一般には配られていないので、構造は x-web 本体を
-  // オフラインで動かすハーネス（tests/xweb-harness）で採った。
-  //  ユーザー行: [data-timeline-entry][data-href="/<名前>"] の中に article が無いもの。
+  // 2026-10 の構造は x-web 本体をオフラインで動かすハーネス（tests/xweb-harness）で、
+  // 2026-12 の構造はログイン中に配られた実物で採った。
+  //  ユーザー行: [data-href="/<名前>"] の入れ物の中に article が無いもの。
   //    名前の塊と Follow 系ボタンが justify-between の行に並ぶ
   //    （フォロー一覧・検索のユーザー・おすすめ・ブロック/ミュート一覧が同じ形）
   //  Follow 系ボタン: aria-label が "Follow @x" / "Unfollow @x" / "Unblock @x" のように
-  //    末尾が対象の @名前。ホバーカードだけは "Follow" で名前が付かない
+  //    末尾が対象の @名前。2026-10 のホバーカードだけは "Follow" で名前が付かない。
+  //    2026-12 からは span.inline-grid で包まれる（文言の切替用）。並べる相手は包みの方
   const USER_PATH_RE = /^\/([A-Za-z0-9_]{1,15})$/;
+
+  function xwebButtonSlot(btn) {
+    const parent = btn.parentElement;
+    return parent && parent.tagName === 'SPAN' && parent.parentElement ? parent : btn;
+  }
 
   // まだフォローしていない人の Follow は aria-label が "Follow" だけで名前が無く、
   // 文言は表示言語で変わる。名前で見つからなければ並び（形）で決める
@@ -2084,7 +2224,8 @@
   }
 
   function processXwebUserCells() {
-    document.querySelectorAll('[data-timeline-entry][data-href]').forEach((entry) => {
+    document.querySelectorAll('[data-href]').forEach((entry) => {
+      if (!isXwebEntry(entry) && entry.getAttribute('role') !== 'link') return;
       const m = (entry.getAttribute('data-href') || '').match(USER_PATH_RE);
       if (!m || entry.querySelector('article')) return;
       const screenName = m[1];
@@ -2092,17 +2233,36 @@
       // 通知の「〇〇さんがフォローしました」なども /<名前> を持つが Follow ボタンが無い
       const follow = findXwebFollowButton(entry, screenName) || findXwebCellAction(entry, screenName);
       if (!follow || !follow.parentElement) return;
-      placeXwebContainer(follow.parentElement, follow, screenName, 'twblock-xweb-user');
+      const slot = xwebButtonSlot(follow);
+      placeXwebContainer(slot.parentElement, slot, screenName, 'twblock-xweb-user');
     });
+  }
+
+  // 2026-12: アバター（/<名前>/photo へのリンク）の隣が [もっと見る][通知] のアイコン列。
+  // Follow とメッセージは下の別の行に幅いっぱいで並ぶので、こちらはアイコン列の先頭に置く
+  function placeXwebProfileIcons(screenName) {
+    const key = nameKey(screenName);
+    for (const link of document.querySelectorAll('a[href$="/photo"]')) {
+      const m = (link.getAttribute('href') || '').match(/^\/([A-Za-z0-9_]{1,15})\/photo$/);
+      if (!m || nameKey(m[1]) !== key || link.closest('[data-href], [data-side]')) continue;
+      const row = link.nextElementSibling;
+      if (!row || !row.querySelector('button[aria-haspopup="menu"]')) continue;
+      // 2026-10 の形はここに Follow まで並ぶ。そちらは processXwebProfileHeader の続きで扱う
+      if (findXwebFollowButton(row, screenName) || findXwebProfileFollow(row)) return false;
+      placeXwebContainer(row, null, screenName, 'twblock-xweb-profile');
+      return true;
+    }
+    return false;
   }
 
   // 操作行: [もっと見る][メッセージ][通知][Follow]。classic と同じく Follow の直前に置く
   function processXwebProfileHeader() {
     const screenName = getProfileScreenName();
     if (!screenName || isMe(screenName)) return;
+    if (placeXwebProfileIcons(screenName)) return;
     for (const icon of document.querySelectorAll('button[aria-haspopup="menu"] svg[data-icon="icon-more-dots-hor"]')) {
       const more = icon.closest('button');
-      if (more.closest('[data-timeline-entry], [data-side], .twblock-btn-container')) continue;
+      if (more.closest('[data-timeline-entry], [data-navigation-stop], [data-side], .twblock-btn-container')) continue;
       const row = more.parentElement;
       let follow = findXwebFollowButton(row, screenName);
       if (!follow || follow.parentElement !== row) follow = findXwebProfileFollow(row);
@@ -2128,7 +2288,23 @@
       for (const el of avatar.parentElement.children) {
         if (el !== avatar && !el.classList.contains('twblock-btn-container') && el.querySelector('button')) { group = el; break; }
       }
-      if (!group) return;
+      if (!group) {
+        // 2026-12: カードの幅が決まっていて、Follow の塊に足すと Follow の文言が
+        // 「Foll…」に潰れる。フォロー数の行（flex-wrap）の右端に置く
+        const key = nameKey(screenName);
+        for (const a of popup.querySelectorAll('a[href]')) {
+          const m = (a.getAttribute('href') || '').match(/^\/([A-Za-z0-9_]{1,15})\/(following|followers|verified_followers)$/);
+          if (!m || nameKey(m[1]) !== key || !a.parentElement) continue;
+          const stats = a.parentElement;
+          const container = placeXwebContainer(stats, null, screenName, 'twblock-xweb-hover');
+          if (container) {
+            container.classList.add('twblock-xweb-stats');
+            if (container !== stats.lastElementChild) stats.appendChild(container);
+          }
+          return;
+        }
+        return;
+      }
       const first = group.firstElementChild && group.firstElementChild.classList.contains('twblock-btn-container')
         ? group.firstElementChild.nextElementSibling
         : group.firstElementChild;
@@ -2326,6 +2502,7 @@
     try { processXwebUserCells(); } catch (err) { console.warn('[twblock] processXwebUserCells', err); }
     try { processXwebProfileHeader(); } catch (err) { console.warn('[twblock] processXwebProfileHeader', err); }
     try { processXwebHoverCards(); } catch (err) { console.warn('[twblock] processXwebHoverCards', err); }
+    try { captureXwebMenuIcons(); } catch (err) { console.warn('[twblock] captureXwebMenuIcons', err); }
     // 描画途中で取れなかった要素は、次の変化を待たずに自分で拾い直す。
     // （以前は X が出し続ける無関係な変化がフォールバックを兼ねていた）
     if (document.querySelector('[' + RETRY_ATTR + ']')) schedulePass(RETRY_PASS_DELAY);
@@ -2336,7 +2513,7 @@
   // 1秒に200回近く childList を動かす。全部に反応すると processAll が毎フレーム走り、
   // その仕事がキー入力と同じフレームに乗る。実測: 何もしていない画面で 44回/秒。
   // 仕事があるのは「data-testid を持つ要素が増えた」ときだけなので、そこで切る。
-  // x-web は data-testid を持たないので、投稿の入れ物（data-timeline-entry）も見る
+  // x-web は data-testid を持たないので、投稿の入れ物（data-timeline-entry / data-navigation-stop）も見る
   function isRelevant(records) {
     for (let i = 0; i < records.length; i++) {
       const added = records[i].addedNodes;
@@ -2345,8 +2522,9 @@
         if (node.nodeType !== 1) continue;
         // x-web: data-side はホバーカード、data-slot は Follow などのボタン（押すと作り直される）
         if (node.hasAttribute('data-testid') || node.hasAttribute('data-timeline-entry') ||
+            node.hasAttribute('data-navigation-stop') ||
             node.hasAttribute('data-side') || node.getAttribute('data-slot') === 'xds-button') return true;
-        if (node.firstElementChild && node.querySelector('[data-testid], [data-timeline-entry], [data-side], [data-slot="xds-button"]')) return true;
+        if (node.firstElementChild && node.querySelector('[data-testid], [data-timeline-entry], [data-navigation-stop], [data-side], [data-slot="xds-button"]')) return true;
       }
     }
     return false;

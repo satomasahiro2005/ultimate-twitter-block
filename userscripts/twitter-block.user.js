@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Ultimate Twitter Block
 // @namespace    twitter-block-userscript
-// @version      2.4.1
+// @version      2.4.2
 // @description  Add one-click block/mute buttons to tweets, profiles, and search suggestions on Twitter/X
 // @author       nemut.ai
 // @match        https://x.com/*
@@ -276,7 +276,7 @@
     if (document.getElementById('twblock-style')) return;
     const style = document.createElement('style');
     style.id = 'twblock-style';
-    style.textContent = "/* ========== Ultimate Twitter Block ========== */\r\n\r\n/* ボタンコンテナ（共通） */\r\n.twblock-btn-container {\r\n  display: flex;\r\n  align-items: center;\r\n  flex-shrink: 0;\r\n}\r\n\r\n/* ツイートヘッダー: Grok/caret行内に配置 (Grok/caretと同サイズ) */\r\n.twblock-btn-container.twblock-tweet {\r\n  flex: 0 0 auto;\r\n  gap: 8px;\r\n}\r\n\r\n.twblock-btn-container.twblock-tweet .twblock-btn {\r\n  width: 20px;\r\n  height: 20px;\r\n  position: relative;\r\n  overflow: visible;\r\n}\r\n\r\n/* ホバー時の丸は見た目専用。クリック判定は ::after が持つ */\r\n.twblock-btn-container.twblock-tweet .twblock-btn::before {\r\n  content: '';\r\n  position: absolute;\r\n  top: 50%;\r\n  left: 50%;\r\n  width: 34px;\r\n  height: 34px;\r\n  margin: -17px;\r\n  border-radius: 50%;\r\n  transition: background-color 0.15s ease;\r\n  pointer-events: none;\r\n}\r\n\r\n/* クリック判定を広げる。左右はボタン間の隙間(8px)の半分ずつだけ取り、\r\n   隣のボタンと取り合いにならないようにする */\r\n.twblock-btn-container.twblock-tweet .twblock-btn::after {\r\n  content: '';\r\n  position: absolute;\r\n  top: 50%;\r\n  left: 50%;\r\n  width: 28px;\r\n  height: 32px;\r\n  margin: -16px -14px;\r\n}\r\n\r\n/* 狭い画面ではヘッダーに Follow ボタンが出る。この行は上揃えのことがあり\r\n   （iPhone 実測）、背の高いものだけが下にはみ出す。行の揃え方に関係なく、\r\n   Follow や caret と中心を合わせる */\r\ndiv:has([data-testid$=\"-follow\"], [data-testid$=\"-unfollow\"]) > .twblock-btn-container.twblock-tweet:not(.twblock-repost) {\r\n  align-self: center;\r\n}\r\n\r\n/* Follow が 32px の pill で出るとき（PCの狭い窓）だけ、X のボタンと釣り合うように丸で囲う。\r\n   スマホの Follow は 24px で、そこに 32px の丸を付けると grok や ⋯ より大きい輪になり、\r\n   しかも上揃えの行で 4px 下にはみ出す。だから小さいときは素のアイコンのままにする。\r\n   pill かどうかは content.js が判定して .twblock-pill を付ける。\r\n   :has() も残してあるので、窓を広げて Follow が消えれば印が残っていても丸は消える */\r\ndiv:has([data-testid$=\"-follow\"], [data-testid$=\"-unfollow\"]) > .twblock-btn-container.twblock-tweet.twblock-pill:not(.twblock-repost) {\r\n  gap: 6px;\r\n}\r\n\r\ndiv:has([data-testid$=\"-follow\"], [data-testid$=\"-unfollow\"]) > .twblock-btn-container.twblock-tweet.twblock-pill:not(.twblock-repost) .twblock-btn {\r\n  width: 32px;\r\n  height: 32px;\r\n  /* 輪郭だけ Follow ボタンの色を薄く借りる。アイコン自体は caret や ⋯ と同じ灰色のまま\r\n     （--twblock-follow-tone は content.js が隣の Follow ボタンから実測して入れる） */\r\n  border: 1px solid color-mix(in srgb, var(--twblock-follow-tone, currentColor) 35%, transparent);\r\n  border-radius: 9999px;\r\n}\r\n\r\n/* ホバーの丸も同じ大きさに。margin は直径の半分（既定の -17px は 34px 用） */\r\ndiv:has([data-testid$=\"-follow\"], [data-testid$=\"-unfollow\"]) > .twblock-btn-container.twblock-tweet.twblock-pill:not(.twblock-repost) .twblock-btn::before {\r\n  width: 32px;\r\n  height: 32px;\r\n  margin: -16px;\r\n}\r\n\r\n/* この行では X の caret や ⋯ が白なので、アイコンもそれに合わせる（行から継承する）。\r\n   :not(:hover) にしてあるのは、ホバー時の赤/青を上書きしないため */\r\ndiv:has([data-testid$=\"-follow\"], [data-testid$=\"-unfollow\"]) > .twblock-btn-container.twblock-tweet.twblock-pill:not(.twblock-repost) .twblock-btn:not(:hover) {\r\n  color: inherit;\r\n}\r\n\r\n.twblock-btn-container.twblock-tweet .twblock-btn svg {\r\n  width: 18.75px;\r\n  height: 18.75px;\r\n  position: relative;\r\n}\r\n\r\n/* ツイートボタン: ホバー背景は::beforeで表示、ボタン自体は透明 */\r\n.twblock-btn-container.twblock-tweet .twblock-block:hover:not(:disabled),\r\n.twblock-btn-container.twblock-tweet .twblock-mute:hover:not(:disabled) {\r\n  background-color: transparent;\r\n}\r\n\r\n.twblock-btn-container.twblock-tweet .twblock-block:hover:not(:disabled)::before {\r\n  background-color: rgba(244, 33, 46, 0.1);\r\n}\r\n\r\n.twblock-btn-container.twblock-tweet .twblock-mute:hover:not(:disabled)::before {\r\n  background-color: rgba(255, 173, 31, 0.1);\r\n}\r\n\r\n.twblock-btn-container.twblock-tweet .twblock-success:hover {\r\n  background-color: transparent !important;\r\n}\r\n\r\n.twblock-btn-container.twblock-tweet .twblock-block.twblock-success:hover::before {\r\n  background-color: rgba(244, 33, 46, 0.1);\r\n}\r\n\r\n.twblock-btn-container.twblock-tweet .twblock-mute.twblock-success:hover::before {\r\n  background-color: rgba(255, 173, 31, 0.1);\r\n}\r\n\r\n\r\n/* ---- x-web（ログアウト中の新しいフロント）に馴染ませる ----\r\n   x-web は色を CSS 変数で外に出していないので、行の文字色（テーマで白/黒が変わる）\r\n   から作る。実測（ダーク）: 本文 #fff / 補足 rgba(255,255,255,.6) /\r\n   輪郭 rgba(255,255,255,.15)。ライトでも同じ比率で黒から作られる */\r\n\r\n/* ボタン: ヘッダー右端の「もっと見る」と同じ 32px の丸。アイコンは\r\n   エンゲージメント行と同じ 18px で、色も「もっと見る」と同じ本文色。\r\n   -8px は「もっと見る」と同じ -my-2（行の高さを押し広げない） */\r\n.twblock-btn-container.twblock-xweb {\r\n  gap: 0;\r\n  margin: -8px 0;\r\n}\r\n\r\n.twblock-btn-container.twblock-xweb .twblock-btn {\r\n  width: 32px;\r\n  height: 32px;\r\n}\r\n\r\n.twblock-btn-container.twblock-xweb .twblock-btn:not(:hover):not(.twblock-success) {\r\n  color: inherit;\r\n}\r\n\r\n.twblock-btn-container.twblock-xweb .twblock-btn svg {\r\n  width: 18px;\r\n  height: 18px;\r\n}\r\n\r\n.twblock-btn-container.twblock-xweb .twblock-btn::before {\r\n  width: 32px;\r\n  height: 32px;\r\n  margin: -16px;\r\n}\r\n\r\n.twblock-btn-container.twblock-xweb .twblock-btn::after {\r\n  width: 32px;\r\n  height: 32px;\r\n  margin: -16px;\r\n}\r\n\r\n/* 畳んだ投稿のバー。投稿の余白は外側の entry（px-horizontal py-vertical）が持つので、\r\n   こちらは余白を足さず、アバターの左端に文字をそろえる */\r\n[data-timeline-entry] > article > .twblock-hidden-bar {\r\n  padding: 0;\r\n  min-height: 32px;\r\n  font-family: inherit;\r\n}\r\n\r\n/* 引用カードの中は X 自身が 12px（p-3）の余白を取っている */\r\narticle [data-timeline-entry] > article > .twblock-hidden-bar {\r\n  padding: 12px;\r\n}\r\n\r\n[data-timeline-entry] > article > .twblock-hidden-bar .twblock-hidden-label {\r\n  color: color-mix(in srgb, currentColor 60%, transparent);\r\n  font-size: 15px;\r\n  line-height: 20px;\r\n}\r\n\r\n/* X の輪郭ボタン（「@ポスト」など）を 32px にしたもの */\r\n[data-timeline-entry] > article > .twblock-hidden-bar .twblock-show-btn {\r\n  height: 32px;\r\n  padding: 0 16px;\r\n  border-radius: 9999px;\r\n  font-family: inherit;\r\n  font-size: 14px;\r\n  font-weight: 500;\r\n  line-height: 16px;\r\n}\r\n\r\n/* 「ブロックに切替」の赤だけは残す */\r\n[data-timeline-entry] > article > .twblock-hidden-bar .twblock-show-btn:not(.twblock-bar-danger) {\r\n  border-color: color-mix(in srgb, currentColor 15%, transparent);\r\n  color: inherit;\r\n}\r\n\r\n[data-timeline-entry] > article > .twblock-hidden-bar .twblock-show-btn:hover:not(:disabled) {\r\n  background-color: color-mix(in srgb, currentColor 10%, transparent);\r\n}\r\n\r\n/* RT(\"reposted\")行の親をflex-rowに変更して横並びにする */\r\n.twblock-repost-row {\r\n  flex-direction: row !important;\r\n  align-items: center;\r\n  gap: 4px;\r\n}\r\n\r\n/* RT(\"reposted\")行: テキスト(16px/20px line-height)とアイコンの中心を揃える */\r\n.twblock-btn-container.twblock-repost {\r\n  gap: 4px;\r\n  margin-top: -2px;\r\n  margin-bottom: -2px;\r\n}\r\n\r\n/* 行が詰まっているので丸い背景は出さないが、押せる範囲は確保する */\r\n.twblock-btn-container.twblock-repost .twblock-btn::before {\r\n  display: none;\r\n}\r\n\r\n.twblock-btn-container.twblock-repost .twblock-btn::after {\r\n  width: 24px;\r\n  height: 26px;\r\n  margin: -13px -12px;\r\n}\r\n\r\n/* プロフィール: Followボタンと同じ高さ(36px)の丸ボタン */\r\n.twblock-btn-container.twblock-profile {\r\n  gap: 8px;\r\n  align-self: flex-start;\r\n  margin-right: 8px;\r\n}\r\n\r\n/* X はプロフィールの操作行にボタンを後から足すことがある（サブスク等）。\r\n   Followボタンの直前に挿しても、後から生えたものがこちらとFollowの間に割り込むので、\r\n   同じプロフィールでもリロードのたびに並び順が変わる。\r\n   DOM上の位置に関係なく「X のボタン群 → こちら → Follow」に固定する。\r\n   :has() が無い環境では order を付けないでおく（付けるとFollowより右へ行ってしまう） */\r\n@supports selector(:has(*)) {\r\n  .twblock-btn-container.twblock-profile {\r\n    order: 1;\r\n  }\r\n\r\n  div:has(> .twblock-btn-container.twblock-profile) > [data-testid=\"placementTracking\"] {\r\n    order: 2;\r\n  }\r\n\r\n}\r\n\r\n.twblock-btn-container.twblock-profile .twblock-btn {\r\n  width: 36px;\r\n  height: 36px;\r\n  border-radius: 50%;\r\n  border: 1px solid light-dark(rgb(207, 217, 222), rgb(83, 100, 113));\r\n  color: light-dark(rgb(15, 20, 26), rgb(230, 233, 234));\r\n}\r\n\r\n.twblock-btn-container.twblock-profile .twblock-btn svg {\r\n  width: 20px;\r\n  height: 20px;\r\n}\r\n\r\n/* 検索候補(typeahead): Xボタンの左に配置 */\r\n.twblock-btn-container.twblock-typeahead {\r\n  gap: 4px;\r\n  flex-shrink: 0;\r\n  margin-left: auto;\r\n}\r\n\r\n.twblock-btn-container.twblock-typeahead .twblock-btn {\r\n  width: 20px;\r\n  height: 20px;\r\n}\r\n\r\n.twblock-btn-container.twblock-typeahead .twblock-btn svg {\r\n  width: 18px;\r\n  height: 18px;\r\n}\r\n\r\n/* サイドバー / フォロー一覧: 32px丸ボタン */\r\n.twblock-btn-container.twblock-sidebar {\r\n  gap: 4px;\r\n  flex-shrink: 0;\r\n  /* Verified Followers / Following の行は justify-content: space-between なので、\r\n     Followボタンと別のflexアイテムとして置くと空きスペースを山分けされて真ん中に飛ぶ。\r\n     auto マージンで余白を全部こちら側に吸わせて、Followボタンの隣に寄せる。\r\n     余白が無い行（Followers など）では 0 に解決されるので位置は変わらない */\r\n  margin-left: auto;\r\n}\r\n\r\n/* Followボタンを包み直す（reparent）とReactのDOM差分が壊れるので、\r\n   間隔は隣接兄弟セレクタだけで確保する（Issue #14）。\r\n   X 側は 12px だが、ここを 4px にすると v2.2.4（ラッパーで margin を 0 にして\r\n   gap:4px を当てていた）と同じ見た目になる。実ページで採寸して確認済み。\r\n   コンテナの直後は必ず Follow ボタンの親なので、他の要素には当たらない */\r\n.twblock-btn-container.twblock-sidebar + * {\r\n  margin-left: 4px !important;\r\n}\r\n\r\n.twblock-btn-container.twblock-sidebar .twblock-btn {\r\n  width: 32px;\r\n  height: 32px;\r\n  border-radius: 50%;\r\n  border: 1px solid light-dark(rgb(207, 217, 222), rgb(83, 100, 113));\r\n  color: light-dark(rgb(15, 20, 26), rgb(230, 233, 234));\r\n}\r\n\r\n.twblock-btn-container.twblock-sidebar .twblock-btn svg {\r\n  width: 18px;\r\n  height: 18px;\r\n}\r\n\r\n/* ---- x-web（ログイン中）: ユーザー行・プロフィール・ホバーカード ----\r\n   x-web の輪郭ボタン（メッセージ・もっと見る・Following）と同じ形にする。\r\n   色は x-web が外に出していないので、x-web の投稿ボタンと同じく文字色から作る */\r\n.twblock-btn-container.twblock-xweb-user,\r\n.twblock-btn-container.twblock-xweb-profile,\r\n.twblock-btn-container.twblock-xweb-hover {\r\n  gap: 8px;\r\n}\r\n\r\n.twblock-btn-container.twblock-xweb-user .twblock-btn,\r\n.twblock-btn-container.twblock-xweb-profile .twblock-btn,\r\n.twblock-btn-container.twblock-xweb-hover .twblock-btn {\r\n  border-radius: 50%;\r\n  border: 1px solid color-mix(in srgb, currentColor 15%, transparent);\r\n}\r\n\r\n.twblock-btn-container.twblock-xweb-user .twblock-btn:not(:hover):not(.twblock-success),\r\n.twblock-btn-container.twblock-xweb-profile .twblock-btn:not(:hover):not(.twblock-success),\r\n.twblock-btn-container.twblock-xweb-hover .twblock-btn:not(:hover):not(.twblock-success) {\r\n  color: inherit;\r\n}\r\n\r\n/* ユーザー行: Follow は 32px（h-8）。行は名前の塊と Follow の justify-between なので、\r\n   auto マージンで Follow 側へ寄せる。行の gap は 12px（gap-3）で、こちらの内側の\r\n   8px と揃えるため右へ 4px 詰める */\r\n.twblock-btn-container.twblock-xweb-user {\r\n  margin-left: auto;\r\n  margin-right: -4px;\r\n}\r\n\r\n.twblock-btn-container.twblock-xweb-user .twblock-btn {\r\n  width: 32px;\r\n  height: 32px;\r\n}\r\n\r\n.twblock-btn-container.twblock-xweb-user .twblock-btn svg {\r\n  width: 16px;\r\n  height: 16px;\r\n}\r\n\r\n/* プロフィールとホバーカード: 隣のメッセージ等と同じ 36px（h-9）、アイコン 18px */\r\n.twblock-btn-container.twblock-xweb-profile .twblock-btn,\r\n.twblock-btn-container.twblock-xweb-hover .twblock-btn {\r\n  width: 36px;\r\n  height: 36px;\r\n}\r\n\r\n.twblock-btn-container.twblock-xweb-profile .twblock-btn svg,\r\n.twblock-btn-container.twblock-xweb-hover .twblock-btn svg {\r\n  width: 18px;\r\n  height: 18px;\r\n}\r\n\r\n/* スマホ幅で操作行に入りきらないとき（content.js の fitProfileRow が付ける）:\r\n   X の [もっと見る][メッセージ][通知][Follow] は1行のまま、こちらはその下の行に右寄せ */\r\n.twblock-btn-container.twblock-xweb-profile.twblock-xweb-below {\r\n  order: 99;\r\n  flex-basis: 100%;\r\n  justify-content: flex-end;\r\n}\r\n\r\n/* ホバーカード: Followボタンとの間隔を少し広めに */\r\n.twblock-btn-container.twblock-hovercard + * {\r\n  margin-left: 8px !important;\r\n}\r\n\r\n/* ホバーカードの行は 64px のアバターが高さを決めていて align-items: stretch。\r\n   X の Followボタン(36px)はその箱の上端に置かれるので、共通の center 揃えの\r\n   ままだと自分のボタンだけ 14px 下にずれる（実測: 中心 719 対 705）。\r\n   X と同じく上端に寄せ、36pxのpillと32pxの丸の差 (36-32)/2 を足して中心を揃える */\r\n.twblock-btn-container.twblock-hovercard {\r\n  align-items: flex-start;\r\n  padding-top: 2px;\r\n}\r\n\r\n\r\n/* 個別ボタン（デフォルト: 34x34, アイコン20x20） */\r\n.twblock-btn {\r\n  display: inline-flex;\r\n  align-items: center;\r\n  justify-content: center;\r\n  width: 34px;\r\n  height: 34px;\r\n  border-radius: 50%;\r\n  border: none;\r\n  background: transparent;\r\n  cursor: pointer;\r\n  padding: 0;\r\n  transition: background-color 0.15s ease, color 0.15s ease;\r\n  color: light-dark(rgb(83, 100, 113), rgb(113, 118, 123));\r\n  outline: none;\r\n}\r\n\r\n.twblock-btn:focus-visible {\r\n  box-shadow: 0 0 0 2px rgb(29, 155, 240);\r\n}\r\n\r\n.twblock-btn svg {\r\n  width: 20px;\r\n  height: 20px;\r\n  fill: currentColor;\r\n  pointer-events: none;\r\n}\r\n\r\n/* ブロックボタン: ホバーで赤 */\r\n.twblock-block:hover:not(:disabled) {\r\n  background-color: rgba(244, 33, 46, 0.1);\r\n  color: rgb(244, 33, 46);\r\n}\r\n\r\n/* ミュートボタン: ホバーでオレンジ */\r\n.twblock-mute:hover:not(:disabled) {\r\n  background-color: rgba(255, 173, 31, 0.1);\r\n  color: rgb(255, 173, 31);\r\n}\r\n\r\n/* ローディング状態 */\r\n.twblock-loading {\r\n  opacity: 0.5;\r\n  pointer-events: none;\r\n}\r\n\r\n.twblock-loading svg {\r\n  animation: twblock-spin 0.8s linear infinite;\r\n}\r\n\r\n@keyframes twblock-spin {\r\n  from { transform: rotate(0deg); }\r\n  to { transform: rotate(360deg); }\r\n}\r\n\r\n/* 成功状態: 緑 (クリックで解除可能) */\r\n.twblock-success {\r\n  color: rgb(0, 186, 124) !important;\r\n}\r\n\r\n/* 解除のホバー色は、その操作の色に合わせる */\r\n.twblock-block.twblock-success:hover {\r\n  background-color: rgba(244, 33, 46, 0.1) !important;\r\n  color: rgb(244, 33, 46) !important;\r\n}\r\n\r\n.twblock-mute.twblock-success:hover {\r\n  background-color: rgba(255, 173, 31, 0.1) !important;\r\n  color: rgb(255, 173, 31) !important;\r\n}\r\n\r\n/* エラー状態 */\r\n.twblock-error {\r\n  color: rgb(244, 33, 46) !important;\r\n  animation: twblock-shake 0.3s ease;\r\n}\r\n\r\n@keyframes twblock-shake {\r\n  0%, 100% { transform: translateX(0); }\r\n  25% { transform: translateX(-3px); }\r\n  75% { transform: translateX(3px); }\r\n}\r\n\r\n/* 引用ツイートのカードは min-height:64px を持っていて、畳むと 57px のバーだけが残る。\r\n   flex の縦並びなので余りが全部下に落ち、下だけ 5px 長く見える。\r\n   畳んだ親は可視の子がバー1枚だけなので、中央に置いて差を分ける。\r\n   横並びの親では主軸が水平で、バーが width:100% なので何も起きない */\r\n[data-twblock-collapsed] {\r\n  justify-content: center;\r\n}\r\n\r\n/* ---- ブロック/ミュート後の非表示バー ---- */\r\n/* 畳んだ投稿の中身。JSでも display:none を入れているが、画像の遅延ロードのように\r\n   後から足される子はここで隠す。これが無いと隠し直すために毎フレーム走ることになる */\r\n[data-twblock-collapsed] > *:not(.twblock-hidden-bar) {\r\n  display: none !important;\r\n}\r\n\r\n.twblock-hidden-bar {\r\n  display: flex;\r\n  align-items: center;\r\n  /* X の reset は自前のクラスにしか box-sizing を当てないので、こちらは\r\n     初期値の content-box のままになる。width:100% と padding が足し算になり、\r\n     cellInnerDiv のような伸び縮みしない親では右へ32pxはみ出して、\r\n     右端に寄せたボタンがツイートの外に出る */\r\n  box-sizing: border-box;\r\n  /* 幅いっぱいに広げたので、center だと文字が真ん中に飛ぶ。本文と同じ左寄せ */\r\n  justify-content: flex-start;\r\n  flex-wrap: wrap;\r\n  gap: 8px 12px;\r\n  padding: 14px 16px;\r\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif;\r\n  /* article[data-testid=\"tweet\"] は flex の行なので、指定しないと文字幅まで縮む。\r\n     縮むと下線も文字の下だけになり、X のセル区切り線と1px差で二重に見える。\r\n     区切り線は X 側が持っているので、こちらは線を引かない */\r\n  width: 100%;\r\n}\r\n\r\n.twblock-hidden-label {\r\n  color: rgb(113, 118, 123);\r\n  font-size: 14px;\r\n}\r\n\r\n/* ボタン群は行の右端へ。ブロック/ミュートを押した直後のカーソルがそこにいる */\r\n.twblock-hidden-bar:not(.twblock-notice-bar) .twblock-show-btn:first-of-type {\r\n  margin-left: auto;\r\n}\r\n\r\n.twblock-show-btn {\r\n  background: none;\r\n  border: 1px solid light-dark(rgb(207, 217, 222), rgb(83, 100, 113));\r\n  border-radius: 16px;\r\n  color: light-dark(rgb(15, 20, 26), rgb(239, 243, 244));\r\n  font-size: 13px;\r\n  padding: 4px 14px;\r\n  cursor: pointer;\r\n  transition: background-color 0.15s ease;\r\n  white-space: nowrap;\r\n}\r\n\r\n.twblock-show-btn:hover:not(:disabled) {\r\n  background-color: light-dark(rgba(15, 20, 25, 0.1), rgba(239, 243, 244, 0.1));\r\n}\r\n\r\n.twblock-show-btn:disabled {\r\n  opacity: 0.5;\r\n  cursor: default;\r\n}\r\n\r\n/* ミュート→ブロックの切り替え */\r\n.twblock-show-btn.twblock-bar-danger {\r\n  border-color: rgba(244, 33, 46, 0.5);\r\n  color: rgb(244, 33, 46);\r\n}\r\n\r\n.twblock-show-btn.twblock-bar-danger:hover:not(:disabled) {\r\n  background-color: rgba(244, 33, 46, 0.1);\r\n}\r\n\r\n/* API側で解除できないときの逃げ道 */\r\n.twblock-show-btn.twblock-bar-force {\r\n  border-style: dashed;\r\n  color: rgb(113, 118, 123);\r\n}\r\n\r\n/* ---- プロフィールでブロックした直後の通知バー ----\r\n   X 純正の「You have muted posts from this account. Unmute」に合わせる。\r\n   枠も背景も持たず、15px/20px のグレー本文＋アクセント色のテキストリンク。\r\n   採寸値: color rgb(113,118,123) / link rgb(29,155,240) / margin 12px 0 / padding 0 */\r\n.twblock-notice-bar {\r\n  display: block;\r\n  margin: 12px 0;\r\n  padding: 0;\r\n  border: none;\r\n  font-size: 15px;\r\n  line-height: 20px;\r\n}\r\n\r\n.twblock-notice-bar .twblock-hidden-label {\r\n  font-size: 15px;\r\n  line-height: 20px;\r\n}\r\n\r\n.twblock-notice-bar .twblock-show-btn {\r\n  border: none;\r\n  border-radius: 0;\r\n  padding: 0;\r\n  margin-left: 8px;\r\n  background: none;\r\n  font-size: 15px;\r\n  line-height: 20px;\r\n  color: var(--twblock-accent, rgb(29, 155, 240));\r\n}\r\n\r\n.twblock-notice-bar .twblock-show-btn:hover:not(:disabled) {\r\n  background: none;\r\n  text-decoration: underline;\r\n}\r\n\r\n/* ---- トースト通知 ---- */\r\n.twblock-toast {\r\n  position: fixed;\r\n  bottom: 40px;\r\n  left: 50%;\r\n  transform: translateX(-50%);\r\n  background: rgb(29, 155, 240);\r\n  color: rgb(255, 255, 255);\r\n  padding: 12px 24px;\r\n  border-radius: 4px;\r\n  font-size: 15px;\r\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif;\r\n  z-index: 10000;\r\n  animation: twblock-toast-in 0.3s ease;\r\n}\r\n\r\n.twblock-toast-hide {\r\n  opacity: 0;\r\n  transition: opacity 0.3s ease;\r\n}\r\n\r\n@keyframes twblock-toast-in {\r\n  from { opacity: 0; transform: translateX(-50%) translateY(10px); }\r\n  to { opacity: 1; transform: translateX(-50%) translateY(0); }\r\n}\r\n";
+    style.textContent = "/* ========== Ultimate Twitter Block ========== */\r\n\r\n/* ボタンコンテナ（共通） */\r\n.twblock-btn-container {\r\n  display: flex;\r\n  align-items: center;\r\n  flex-shrink: 0;\r\n}\r\n\r\n/* ツイートヘッダー: Grok/caret行内に配置 (Grok/caretと同サイズ) */\r\n.twblock-btn-container.twblock-tweet {\r\n  flex: 0 0 auto;\r\n  gap: 8px;\r\n}\r\n\r\n.twblock-btn-container.twblock-tweet .twblock-btn {\r\n  width: 20px;\r\n  height: 20px;\r\n  position: relative;\r\n  overflow: visible;\r\n}\r\n\r\n/* ホバー時の丸は見た目専用。クリック判定は ::after が持つ */\r\n.twblock-btn-container.twblock-tweet .twblock-btn::before {\r\n  content: '';\r\n  position: absolute;\r\n  top: 50%;\r\n  left: 50%;\r\n  width: 34px;\r\n  height: 34px;\r\n  margin: -17px;\r\n  border-radius: 50%;\r\n  transition: background-color 0.15s ease;\r\n  pointer-events: none;\r\n}\r\n\r\n/* クリック判定を広げる。左右はボタン間の隙間(8px)の半分ずつだけ取り、\r\n   隣のボタンと取り合いにならないようにする */\r\n.twblock-btn-container.twblock-tweet .twblock-btn::after {\r\n  content: '';\r\n  position: absolute;\r\n  top: 50%;\r\n  left: 50%;\r\n  width: 28px;\r\n  height: 32px;\r\n  margin: -16px -14px;\r\n}\r\n\r\n/* 狭い画面ではヘッダーに Follow ボタンが出る。この行は上揃えのことがあり\r\n   （iPhone 実測）、背の高いものだけが下にはみ出す。行の揃え方に関係なく、\r\n   Follow や caret と中心を合わせる */\r\ndiv:has([data-testid$=\"-follow\"], [data-testid$=\"-unfollow\"]) > .twblock-btn-container.twblock-tweet:not(.twblock-repost) {\r\n  align-self: center;\r\n}\r\n\r\n/* Follow が 32px の pill で出るとき（PCの狭い窓）だけ、X のボタンと釣り合うように丸で囲う。\r\n   スマホの Follow は 24px で、そこに 32px の丸を付けると grok や ⋯ より大きい輪になり、\r\n   しかも上揃えの行で 4px 下にはみ出す。だから小さいときは素のアイコンのままにする。\r\n   pill かどうかは content.js が判定して .twblock-pill を付ける。\r\n   :has() も残してあるので、窓を広げて Follow が消えれば印が残っていても丸は消える */\r\ndiv:has([data-testid$=\"-follow\"], [data-testid$=\"-unfollow\"]) > .twblock-btn-container.twblock-tweet.twblock-pill:not(.twblock-repost) {\r\n  gap: 6px;\r\n}\r\n\r\ndiv:has([data-testid$=\"-follow\"], [data-testid$=\"-unfollow\"]) > .twblock-btn-container.twblock-tweet.twblock-pill:not(.twblock-repost) .twblock-btn {\r\n  width: 32px;\r\n  height: 32px;\r\n  /* 輪郭だけ Follow ボタンの色を薄く借りる。アイコン自体は caret や ⋯ と同じ灰色のまま\r\n     （--twblock-follow-tone は content.js が隣の Follow ボタンから実測して入れる） */\r\n  border: 1px solid color-mix(in srgb, var(--twblock-follow-tone, currentColor) 35%, transparent);\r\n  border-radius: 9999px;\r\n}\r\n\r\n/* ホバーの丸も同じ大きさに。margin は直径の半分（既定の -17px は 34px 用） */\r\ndiv:has([data-testid$=\"-follow\"], [data-testid$=\"-unfollow\"]) > .twblock-btn-container.twblock-tweet.twblock-pill:not(.twblock-repost) .twblock-btn::before {\r\n  width: 32px;\r\n  height: 32px;\r\n  margin: -16px;\r\n}\r\n\r\n/* この行では X の caret や ⋯ が白なので、アイコンもそれに合わせる（行から継承する）。\r\n   :not(:hover) にしてあるのは、ホバー時の赤/青を上書きしないため */\r\ndiv:has([data-testid$=\"-follow\"], [data-testid$=\"-unfollow\"]) > .twblock-btn-container.twblock-tweet.twblock-pill:not(.twblock-repost) .twblock-btn:not(:hover) {\r\n  color: inherit;\r\n}\r\n\r\n.twblock-btn-container.twblock-tweet .twblock-btn svg {\r\n  width: 18.75px;\r\n  height: 18.75px;\r\n  position: relative;\r\n}\r\n\r\n/* ツイートボタン: ホバー背景は::beforeで表示、ボタン自体は透明 */\r\n.twblock-btn-container.twblock-tweet .twblock-block:hover:not(:disabled),\r\n.twblock-btn-container.twblock-tweet .twblock-mute:hover:not(:disabled) {\r\n  background-color: transparent;\r\n}\r\n\r\n.twblock-btn-container.twblock-tweet .twblock-block:hover:not(:disabled)::before {\r\n  background-color: rgba(244, 33, 46, 0.1);\r\n}\r\n\r\n.twblock-btn-container.twblock-tweet .twblock-mute:hover:not(:disabled)::before {\r\n  background-color: rgba(255, 173, 31, 0.1);\r\n}\r\n\r\n.twblock-btn-container.twblock-tweet .twblock-success:hover {\r\n  background-color: transparent !important;\r\n}\r\n\r\n.twblock-btn-container.twblock-tweet .twblock-block.twblock-success:hover::before {\r\n  background-color: rgba(244, 33, 46, 0.1);\r\n}\r\n\r\n.twblock-btn-container.twblock-tweet .twblock-mute.twblock-success:hover::before {\r\n  background-color: rgba(255, 173, 31, 0.1);\r\n}\r\n\r\n\r\n/* ---- x-web（ログアウト中の新しいフロント）に馴染ませる ----\r\n   x-web は色を CSS 変数で外に出していないので、行の文字色（テーマで白/黒が変わる）\r\n   から作る。実測（ダーク）: 本文 #fff / 補足 rgba(255,255,255,.6) /\r\n   輪郭 rgba(255,255,255,.15)。ライトでも同じ比率で黒から作られる */\r\n\r\n/* ボタン: ヘッダー右端の「もっと見る」と同じ 32px の枠・16px のアイコン・4px 間隔\r\n   （X の Grok と ⋯ の並びと同じ gap-1。2026-12 実測）。色も ⋯ と同じ --x-fg-tertiary。\r\n   変数の無い版（2026-10 のログアウト版）では行の文字色を継ぐ。\r\n   -8px は「もっと見る」と同じ -my-2（行の高さを押し広げない） */\r\n.twblock-btn-container.twblock-xweb {\r\n  gap: 4px;\r\n  margin: -8px 0;\r\n}\r\n\r\n.twblock-btn-container.twblock-xweb .twblock-btn {\r\n  width: 32px;\r\n  height: 32px;\r\n}\r\n\r\n.twblock-btn-container.twblock-xweb .twblock-btn:not(:hover):not(.twblock-success) {\r\n  color: var(--x-fg-tertiary, currentColor);\r\n}\r\n\r\n.twblock-btn-container.twblock-xweb .twblock-btn svg {\r\n  width: 16px;\r\n  height: 16px;\r\n}\r\n\r\n.twblock-btn-container.twblock-xweb .twblock-btn::before {\r\n  width: 32px;\r\n  height: 32px;\r\n  margin: -16px;\r\n}\r\n\r\n.twblock-btn-container.twblock-xweb .twblock-btn::after {\r\n  width: 32px;\r\n  height: 32px;\r\n  margin: -16px;\r\n}\r\n\r\n/* 畳んだ投稿のバー。投稿の余白は外側の entry（px-horizontal py-vertical）が持つので、\r\n   こちらは余白を足さず、アバターの左端に文字をそろえる */\r\n[data-timeline-entry] > article > .twblock-hidden-bar,\r\n[data-navigation-stop] > article > .twblock-hidden-bar {\r\n  padding: 0;\r\n  min-height: 32px;\r\n  font-family: inherit;\r\n}\r\n\r\n/* 引用カードの中は X 自身が 12px（p-3）の余白を取っている */\r\narticle [data-timeline-entry] > article > .twblock-hidden-bar,\r\narticle [data-navigation-stop] > article > .twblock-hidden-bar {\r\n  padding: 12px;\r\n}\r\n\r\n[data-timeline-entry] > article > .twblock-hidden-bar .twblock-hidden-label,\r\n[data-navigation-stop] > article > .twblock-hidden-bar .twblock-hidden-label {\r\n  color: color-mix(in srgb, currentColor 60%, transparent);\r\n  font-size: 15px;\r\n  line-height: 20px;\r\n}\r\n\r\n/* X の輪郭ボタン（「@ポスト」など）を 32px にしたもの */\r\n[data-timeline-entry] > article > .twblock-hidden-bar .twblock-show-btn,\r\n[data-navigation-stop] > article > .twblock-hidden-bar .twblock-show-btn {\r\n  height: 32px;\r\n  padding: 0 16px;\r\n  border-radius: 9999px;\r\n  font-family: inherit;\r\n  font-size: 14px;\r\n  font-weight: 500;\r\n  line-height: 16px;\r\n}\r\n\r\n/* 「ブロックに切替」の赤だけは残す */\r\n[data-timeline-entry] > article > .twblock-hidden-bar .twblock-show-btn:not(.twblock-bar-danger),\r\n[data-navigation-stop] > article > .twblock-hidden-bar .twblock-show-btn:not(.twblock-bar-danger) {\r\n  border-color: color-mix(in srgb, currentColor 15%, transparent);\r\n  color: inherit;\r\n}\r\n\r\n[data-timeline-entry] > article > .twblock-hidden-bar .twblock-show-btn:hover:not(:disabled),\r\n[data-navigation-stop] > article > .twblock-hidden-bar .twblock-show-btn:hover:not(:disabled) {\r\n  background-color: color-mix(in srgb, currentColor 10%, transparent);\r\n}\r\n\r\n/* RT(\"reposted\")行の親をflex-rowに変更して横並びにする */\r\n.twblock-repost-row {\r\n  flex-direction: row !important;\r\n  align-items: center;\r\n  gap: 4px;\r\n}\r\n\r\n/* RT(\"reposted\")行: テキスト(16px/20px line-height)とアイコンの中心を揃える */\r\n.twblock-btn-container.twblock-repost {\r\n  gap: 4px;\r\n  margin-top: -2px;\r\n  margin-bottom: -2px;\r\n}\r\n\r\n/* 行が詰まっているので丸い背景は出さないが、押せる範囲は確保する */\r\n.twblock-btn-container.twblock-repost .twblock-btn::before {\r\n  display: none;\r\n}\r\n\r\n.twblock-btn-container.twblock-repost .twblock-btn::after {\r\n  width: 24px;\r\n  height: 26px;\r\n  margin: -13px -12px;\r\n}\r\n\r\n/* プロフィール: Followボタンと同じ高さ(36px)の丸ボタン */\r\n.twblock-btn-container.twblock-profile {\r\n  gap: 8px;\r\n  align-self: flex-start;\r\n  margin-right: 8px;\r\n}\r\n\r\n/* X はプロフィールの操作行にボタンを後から足すことがある（サブスク等）。\r\n   Followボタンの直前に挿しても、後から生えたものがこちらとFollowの間に割り込むので、\r\n   同じプロフィールでもリロードのたびに並び順が変わる。\r\n   DOM上の位置に関係なく「X のボタン群 → こちら → Follow」に固定する。\r\n   :has() が無い環境では order を付けないでおく（付けるとFollowより右へ行ってしまう） */\r\n@supports selector(:has(*)) {\r\n  .twblock-btn-container.twblock-profile {\r\n    order: 1;\r\n  }\r\n\r\n  div:has(> .twblock-btn-container.twblock-profile) > [data-testid=\"placementTracking\"] {\r\n    order: 2;\r\n  }\r\n\r\n}\r\n\r\n.twblock-btn-container.twblock-profile .twblock-btn {\r\n  width: 36px;\r\n  height: 36px;\r\n  border-radius: 50%;\r\n  border: 1px solid light-dark(rgb(207, 217, 222), rgb(83, 100, 113));\r\n  color: light-dark(rgb(15, 20, 26), rgb(230, 233, 234));\r\n}\r\n\r\n.twblock-btn-container.twblock-profile .twblock-btn svg {\r\n  width: 20px;\r\n  height: 20px;\r\n}\r\n\r\n/* 検索候補(typeahead): Xボタンの左に配置 */\r\n.twblock-btn-container.twblock-typeahead {\r\n  gap: 4px;\r\n  flex-shrink: 0;\r\n  margin-left: auto;\r\n}\r\n\r\n.twblock-btn-container.twblock-typeahead .twblock-btn {\r\n  width: 20px;\r\n  height: 20px;\r\n}\r\n\r\n.twblock-btn-container.twblock-typeahead .twblock-btn svg {\r\n  width: 18px;\r\n  height: 18px;\r\n}\r\n\r\n/* サイドバー / フォロー一覧: 32px丸ボタン */\r\n.twblock-btn-container.twblock-sidebar {\r\n  gap: 4px;\r\n  flex-shrink: 0;\r\n  /* Verified Followers / Following の行は justify-content: space-between なので、\r\n     Followボタンと別のflexアイテムとして置くと空きスペースを山分けされて真ん中に飛ぶ。\r\n     auto マージンで余白を全部こちら側に吸わせて、Followボタンの隣に寄せる。\r\n     余白が無い行（Followers など）では 0 に解決されるので位置は変わらない */\r\n  margin-left: auto;\r\n}\r\n\r\n/* Followボタンを包み直す（reparent）とReactのDOM差分が壊れるので、\r\n   間隔は隣接兄弟セレクタだけで確保する（Issue #14）。\r\n   X 側は 12px だが、ここを 4px にすると v2.2.4（ラッパーで margin を 0 にして\r\n   gap:4px を当てていた）と同じ見た目になる。実ページで採寸して確認済み。\r\n   コンテナの直後は必ず Follow ボタンの親なので、他の要素には当たらない */\r\n.twblock-btn-container.twblock-sidebar + * {\r\n  margin-left: 4px !important;\r\n}\r\n\r\n.twblock-btn-container.twblock-sidebar .twblock-btn {\r\n  width: 32px;\r\n  height: 32px;\r\n  border-radius: 50%;\r\n  border: 1px solid light-dark(rgb(207, 217, 222), rgb(83, 100, 113));\r\n  color: light-dark(rgb(15, 20, 26), rgb(230, 233, 234));\r\n}\r\n\r\n.twblock-btn-container.twblock-sidebar .twblock-btn svg {\r\n  width: 18px;\r\n  height: 18px;\r\n}\r\n\r\n/* ---- x-web（ログイン中）: ユーザー行・プロフィール・ホバーカード ----\r\n   x-web の輪郭ボタン（メッセージ・もっと見る・Following）と同じ形にする。\r\n   色は x-web が外に出していないので、x-web の投稿ボタンと同じく文字色から作る */\r\n.twblock-btn-container.twblock-xweb-user,\r\n.twblock-btn-container.twblock-xweb-profile,\r\n.twblock-btn-container.twblock-xweb-hover {\r\n  gap: 8px;\r\n}\r\n\r\n.twblock-btn-container.twblock-xweb-user .twblock-btn,\r\n.twblock-btn-container.twblock-xweb-profile .twblock-btn,\r\n.twblock-btn-container.twblock-xweb-hover .twblock-btn {\r\n  border-radius: 50%;\r\n  border: 1px solid color-mix(in srgb, currentColor 15%, transparent);\r\n}\r\n\r\n.twblock-btn-container.twblock-xweb-user .twblock-btn:not(:hover):not(.twblock-success),\r\n.twblock-btn-container.twblock-xweb-profile .twblock-btn:not(:hover):not(.twblock-success),\r\n.twblock-btn-container.twblock-xweb-hover .twblock-btn:not(:hover):not(.twblock-success) {\r\n  color: inherit;\r\n}\r\n\r\n/* ユーザー行: Follow は 32px（h-8）。行は名前の塊と Follow の justify-between なので、\r\n   auto マージンで Follow 側へ寄せる。行の gap は 12px（gap-3）で、こちらの内側の\r\n   8px と揃えるため右へ 4px 詰める */\r\n.twblock-btn-container.twblock-xweb-user {\r\n  margin-left: auto;\r\n  margin-right: -4px;\r\n}\r\n\r\n.twblock-btn-container.twblock-xweb-user .twblock-btn {\r\n  width: 32px;\r\n  height: 32px;\r\n}\r\n\r\n.twblock-btn-container.twblock-xweb-user .twblock-btn svg {\r\n  width: 16px;\r\n  height: 16px;\r\n}\r\n\r\n/* プロフィールとホバーカード: 隣のメッセージ等と同じ 36px（h-9）、アイコン 18px */\r\n.twblock-btn-container.twblock-xweb-profile .twblock-btn,\r\n.twblock-btn-container.twblock-xweb-hover .twblock-btn {\r\n  width: 36px;\r\n  height: 36px;\r\n}\r\n\r\n.twblock-btn-container.twblock-xweb-profile .twblock-btn svg,\r\n.twblock-btn-container.twblock-xweb-hover .twblock-btn svg {\r\n  width: 18px;\r\n  height: 18px;\r\n}\r\n\r\n/* 2026-12 のホバーカード: フォロー数の行の右端。行は文字の高さなので、\r\n   ユーザー行と同じ 32px にする */\r\n.twblock-btn-container.twblock-xweb-hover.twblock-xweb-stats {\r\n  margin-left: auto;\r\n}\r\n\r\n.twblock-btn-container.twblock-xweb-hover.twblock-xweb-stats .twblock-btn {\r\n  width: 32px;\r\n  height: 32px;\r\n}\r\n\r\n.twblock-btn-container.twblock-xweb-hover.twblock-xweb-stats .twblock-btn svg {\r\n  width: 16px;\r\n  height: 16px;\r\n}\r\n\r\n/* スマホ幅で操作行に入りきらないとき（content.js の fitProfileRow が付ける）:\r\n   X の [もっと見る][メッセージ][通知][Follow] は1行のまま、こちらはその下の行に右寄せ */\r\n.twblock-btn-container.twblock-xweb-profile.twblock-xweb-below {\r\n  order: 99;\r\n  flex-basis: 100%;\r\n  justify-content: flex-end;\r\n}\r\n\r\n/* ホバーカード: Followボタンとの間隔を少し広めに */\r\n.twblock-btn-container.twblock-hovercard + * {\r\n  margin-left: 8px !important;\r\n}\r\n\r\n/* ホバーカードの行は 64px のアバターが高さを決めていて align-items: stretch。\r\n   X の Followボタン(36px)はその箱の上端に置かれるので、共通の center 揃えの\r\n   ままだと自分のボタンだけ 14px 下にずれる（実測: 中心 719 対 705）。\r\n   X と同じく上端に寄せ、36pxのpillと32pxの丸の差 (36-32)/2 を足して中心を揃える */\r\n.twblock-btn-container.twblock-hovercard {\r\n  align-items: flex-start;\r\n  padding-top: 2px;\r\n}\r\n\r\n\r\n/* 個別ボタン（デフォルト: 34x34, アイコン20x20） */\r\n.twblock-btn {\r\n  display: inline-flex;\r\n  align-items: center;\r\n  justify-content: center;\r\n  width: 34px;\r\n  height: 34px;\r\n  border-radius: 50%;\r\n  border: none;\r\n  background: transparent;\r\n  cursor: pointer;\r\n  padding: 0;\r\n  transition: background-color 0.15s ease, color 0.15s ease;\r\n  color: light-dark(rgb(83, 100, 113), rgb(113, 118, 123));\r\n  outline: none;\r\n}\r\n\r\n.twblock-btn:focus-visible {\r\n  box-shadow: 0 0 0 2px rgb(29, 155, 240);\r\n}\r\n\r\n.twblock-btn svg {\r\n  width: 20px;\r\n  height: 20px;\r\n  fill: currentColor;\r\n  pointer-events: none;\r\n}\r\n\r\n/* ブロックボタン: ホバーで赤 */\r\n.twblock-block:hover:not(:disabled) {\r\n  background-color: rgba(244, 33, 46, 0.1);\r\n  color: rgb(244, 33, 46);\r\n}\r\n\r\n/* ミュートボタン: ホバーでオレンジ */\r\n.twblock-mute:hover:not(:disabled) {\r\n  background-color: rgba(255, 173, 31, 0.1);\r\n  color: rgb(255, 173, 31);\r\n}\r\n\r\n/* ローディング状態 */\r\n.twblock-loading {\r\n  opacity: 0.5;\r\n  pointer-events: none;\r\n}\r\n\r\n.twblock-loading svg {\r\n  animation: twblock-spin 0.8s linear infinite;\r\n}\r\n\r\n@keyframes twblock-spin {\r\n  from { transform: rotate(0deg); }\r\n  to { transform: rotate(360deg); }\r\n}\r\n\r\n/* 成功状態: 緑 (クリックで解除可能) */\r\n.twblock-success {\r\n  color: rgb(0, 186, 124) !important;\r\n}\r\n\r\n/* 解除のホバー色は、その操作の色に合わせる */\r\n.twblock-block.twblock-success:hover {\r\n  background-color: rgba(244, 33, 46, 0.1) !important;\r\n  color: rgb(244, 33, 46) !important;\r\n}\r\n\r\n.twblock-mute.twblock-success:hover {\r\n  background-color: rgba(255, 173, 31, 0.1) !important;\r\n  color: rgb(255, 173, 31) !important;\r\n}\r\n\r\n/* エラー状態 */\r\n.twblock-error {\r\n  color: rgb(244, 33, 46) !important;\r\n  animation: twblock-shake 0.3s ease;\r\n}\r\n\r\n@keyframes twblock-shake {\r\n  0%, 100% { transform: translateX(0); }\r\n  25% { transform: translateX(-3px); }\r\n  75% { transform: translateX(3px); }\r\n}\r\n\r\n/* 引用ツイートのカードは min-height:64px を持っていて、畳むと 57px のバーだけが残る。\r\n   flex の縦並びなので余りが全部下に落ち、下だけ 5px 長く見える。\r\n   畳んだ親は可視の子がバー1枚だけなので、中央に置いて差を分ける。\r\n   横並びの親では主軸が水平で、バーが width:100% なので何も起きない */\r\n[data-twblock-collapsed] {\r\n  justify-content: center;\r\n}\r\n\r\n/* ---- ブロック/ミュート後の非表示バー ---- */\r\n/* 畳んだ投稿の中身。JSでも display:none を入れているが、画像の遅延ロードのように\r\n   後から足される子はここで隠す。これが無いと隠し直すために毎フレーム走ることになる */\r\n[data-twblock-collapsed] > *:not(.twblock-hidden-bar) {\r\n  display: none !important;\r\n}\r\n\r\n.twblock-hidden-bar {\r\n  display: flex;\r\n  align-items: center;\r\n  /* X の reset は自前のクラスにしか box-sizing を当てないので、こちらは\r\n     初期値の content-box のままになる。width:100% と padding が足し算になり、\r\n     cellInnerDiv のような伸び縮みしない親では右へ32pxはみ出して、\r\n     右端に寄せたボタンがツイートの外に出る */\r\n  box-sizing: border-box;\r\n  /* 幅いっぱいに広げたので、center だと文字が真ん中に飛ぶ。本文と同じ左寄せ */\r\n  justify-content: flex-start;\r\n  flex-wrap: wrap;\r\n  gap: 8px 12px;\r\n  padding: 14px 16px;\r\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif;\r\n  /* article[data-testid=\"tweet\"] は flex の行なので、指定しないと文字幅まで縮む。\r\n     縮むと下線も文字の下だけになり、X のセル区切り線と1px差で二重に見える。\r\n     区切り線は X 側が持っているので、こちらは線を引かない */\r\n  width: 100%;\r\n}\r\n\r\n.twblock-hidden-label {\r\n  color: rgb(113, 118, 123);\r\n  font-size: 14px;\r\n}\r\n\r\n/* ボタン群は行の右端へ。ブロック/ミュートを押した直後のカーソルがそこにいる */\r\n.twblock-hidden-bar:not(.twblock-notice-bar) .twblock-show-btn:first-of-type {\r\n  margin-left: auto;\r\n}\r\n\r\n.twblock-show-btn {\r\n  background: none;\r\n  border: 1px solid light-dark(rgb(207, 217, 222), rgb(83, 100, 113));\r\n  border-radius: 16px;\r\n  color: light-dark(rgb(15, 20, 26), rgb(239, 243, 244));\r\n  font-size: 13px;\r\n  padding: 4px 14px;\r\n  cursor: pointer;\r\n  transition: background-color 0.15s ease;\r\n  white-space: nowrap;\r\n}\r\n\r\n.twblock-show-btn:hover:not(:disabled) {\r\n  background-color: light-dark(rgba(15, 20, 25, 0.1), rgba(239, 243, 244, 0.1));\r\n}\r\n\r\n.twblock-show-btn:disabled {\r\n  opacity: 0.5;\r\n  cursor: default;\r\n}\r\n\r\n/* ミュート→ブロックの切り替え */\r\n.twblock-show-btn.twblock-bar-danger {\r\n  border-color: rgba(244, 33, 46, 0.5);\r\n  color: rgb(244, 33, 46);\r\n}\r\n\r\n.twblock-show-btn.twblock-bar-danger:hover:not(:disabled) {\r\n  background-color: rgba(244, 33, 46, 0.1);\r\n}\r\n\r\n/* API側で解除できないときの逃げ道 */\r\n.twblock-show-btn.twblock-bar-force {\r\n  border-style: dashed;\r\n  color: rgb(113, 118, 123);\r\n}\r\n\r\n/* ---- プロフィールでブロックした直後の通知バー ----\r\n   X 純正の「You have muted posts from this account. Unmute」に合わせる。\r\n   枠も背景も持たず、15px/20px のグレー本文＋アクセント色のテキストリンク。\r\n   採寸値: color rgb(113,118,123) / link rgb(29,155,240) / margin 12px 0 / padding 0 */\r\n.twblock-notice-bar {\r\n  display: block;\r\n  margin: 12px 0;\r\n  padding: 0;\r\n  border: none;\r\n  font-size: 15px;\r\n  line-height: 20px;\r\n}\r\n\r\n.twblock-notice-bar .twblock-hidden-label {\r\n  font-size: 15px;\r\n  line-height: 20px;\r\n}\r\n\r\n.twblock-notice-bar .twblock-show-btn {\r\n  border: none;\r\n  border-radius: 0;\r\n  padding: 0;\r\n  margin-left: 8px;\r\n  background: none;\r\n  font-size: 15px;\r\n  line-height: 20px;\r\n  color: var(--twblock-accent, rgb(29, 155, 240));\r\n}\r\n\r\n.twblock-notice-bar .twblock-show-btn:hover:not(:disabled) {\r\n  background: none;\r\n  text-decoration: underline;\r\n}\r\n\r\n/* ---- トースト通知 ---- */\r\n.twblock-toast {\r\n  position: fixed;\r\n  bottom: 40px;\r\n  left: 50%;\r\n  transform: translateX(-50%);\r\n  background: rgb(29, 155, 240);\r\n  color: rgb(255, 255, 255);\r\n  padding: 12px 24px;\r\n  border-radius: 4px;\r\n  font-size: 15px;\r\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif;\r\n  z-index: 10000;\r\n  animation: twblock-toast-in 0.3s ease;\r\n}\r\n\r\n.twblock-toast-hide {\r\n  opacity: 0;\r\n  transition: opacity 0.3s ease;\r\n}\r\n\r\n@keyframes twblock-toast-in {\r\n  from { opacity: 0; transform: translateX(-50%) translateY(10px); }\r\n  to { opacity: 1; transform: translateX(-50%) translateY(0); }\r\n}\r\n";
     (document.head || document.documentElement).appendChild(style);
   }
 
@@ -327,10 +327,18 @@
     };
   }
 
+  // アイコンはどちらの画面のメニューから取ったかも覚える。classic と x-web では
+  // X 自身のアイコンの形が違うので、今の画面のものでなければ取り直す
+  function currentIconUi() {
+    return document.getElementById('react-root') ? 'classic' : 'xweb';
+  }
+  let iconsUi = '';
+
   function persistIcons() {
     store.set({
       icons: {
         version: ICON_CACHE_VERSION,
+        ui: iconsUi,
         block: BLOCK_ICON,
         mute: MUTE_ICON,
         signatures: getStoredIconSignatures(),
@@ -726,7 +734,10 @@
         if (data.icons.block) BLOCK_ICON = data.icons.block;
         if (data.icons.mute) MUTE_ICON = data.icons.mute;
         loadStoredIconSignatures(data.icons.signatures);
-        iconsExtracted = Boolean(BLOCK_ICON && MUTE_ICON);
+        // ui の無い記録は x-web が配られる前に classic で取ったもの
+        iconsUi = data.icons.ui || 'classic';
+        // 別の画面のアイコンは取り直すまでのつなぎに使う
+        iconsExtracted = Boolean(BLOCK_ICON && MUTE_ICON) && iconsUi === currentIconUi();
       }
     });
   }
@@ -803,10 +814,13 @@
     snapshot.muteSignatureCount = MUTE_ICON_SIGNATURES.size;
     recordIconDebugSnapshot(snapshot);
 
-    const changed = (foundBlock && nextBlockIcon !== BLOCK_ICON) || (foundMute && nextMuteIcon !== MUTE_ICON);
+    const ui = currentIconUi();
+    const changed = (foundBlock && nextBlockIcon !== BLOCK_ICON) || (foundMute && nextMuteIcon !== MUTE_ICON) ||
+      (foundBlock && foundMute && iconsUi !== ui);
     if (foundBlock) BLOCK_ICON = nextBlockIcon;
     if (foundMute) MUTE_ICON = nextMuteIcon;
-    iconsExtracted = Boolean(BLOCK_ICON && MUTE_ICON);
+    if (foundBlock && foundMute) iconsUi = ui;
+    iconsExtracted = Boolean(BLOCK_ICON && MUTE_ICON) && iconsUi === ui;
     if (changed) {
       persistIcons();
       replaceAllButtonIcons();
@@ -819,6 +833,7 @@
   let extractStarted = false;
   function extractIconsOnce() {
     if (iconsExtracted || extractStarted) return;
+    if (currentIconUi() === 'xweb') { extractXwebIconsOnce(); return; }
 
     // アイコン抽出は caret を自分でクリックし、閉じるために Escape を撃つ。
     // 入力中に走らせると焦点を奪い、Escape が投稿欄に入ってしまう。後回しにする
@@ -906,6 +921,97 @@
       closeMenu();
       setTimeout(finish, 200);
     }, 3000);
+  }
+
+  // x-web: ⋯ は base-ui のメニューで、body 直下のポータルに [role="menu"] として出る
+  // （#layers も data-testid="caret" も無い）。開いている間だけメニューを見えなくし、
+  // アイコンを取ったら焦点のある要素に Escape を投げて閉じる（実物で確認済み）
+  const triedXwebMenus = new WeakSet();
+  function extractXwebIconsOnce() {
+    if (isComposing()) {
+      if (++extractRetries <= 20) setTimeout(extractIconsOnce, 3000);
+      return;
+    }
+    // 自分の投稿のメニューには Block/Mute が無く、ブロック/ミュート済みの人のは
+    // 「解除」になっていて拾えない。引用カードには ⋯ が無い
+    const me = getMyScreenName();
+    let more = null;
+    for (const article of document.querySelectorAll(XWEB_ARTICLE_SELECTOR)) {
+      if (article.parentElement.closest('article')) continue;
+      const author = extractXwebAuthor(article);
+      if (!author || (me && nameKey(author) === nameKey(me))) continue;
+      if (primaryAction(getUserState(author))) continue;
+      more = findXwebMoreButton(article);
+      if (more && !triedXwebMenus.has(more)) break;
+      more = null;
+    }
+    // 使う人がメニューを開いているときは触らない（そちらはパッシブ取得が拾う）
+    if (!more || document.querySelector('[role="menu"]')) {
+      if (++extractRetries <= 5) setTimeout(extractIconsOnce, 2000);
+      return;
+    }
+
+    extractStarted = true;
+    triedXwebMenus.add(more);
+    const hide = document.createElement('style');
+    hide.textContent = '[role="presentation"]:has(> [role="menu"]) { visibility: hidden !important; }';
+    (document.head || document.documentElement).appendChild(hide);
+
+    const menuItems = () => document.querySelectorAll('[role="menu"] [role="menuitem"]');
+    const closeMenu = () => {
+      const target = document.activeElement || document.body;
+      const opts = { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true };
+      target.dispatchEvent(new KeyboardEvent('keydown', opts));
+      target.dispatchEvent(new KeyboardEvent('keyup', opts));
+    };
+    let extracted = false;
+    let finished = false;
+    let poll = null;
+    let hardTimeout = null;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      clearInterval(poll);
+      clearTimeout(hardTimeout);
+      // Escape が効かずに残っていたら、⋯ をもう一度押して閉じる（トリガーは開閉の切替）
+      if (menuItems().length) more.click();
+      hide.remove();
+      // base-ui は閉じると ⋯ に焦点を戻す。押していないボタンに焦点の輪を残さない
+      if (document.activeElement === more) more.blur();
+      // 片方しか拾えなかったら、別の投稿でもう一度
+      if (!iconsExtracted && ++extractRetries <= 5) {
+        extractStarted = false;
+        setTimeout(extractIconsOnce, 2000);
+      }
+    };
+    poll = setInterval(() => {
+      const items = menuItems();
+      if (!extracted) {
+        if (!items.length) return;
+        extracted = true;
+        extractIconsFromMenuItems(items);
+        closeMenu();
+        setTimeout(closeMenu, 300);
+        return;
+      }
+      if (!items.length) finish();
+    }, 50);
+    hardTimeout = setTimeout(() => {
+      closeMenu();
+      setTimeout(finish, 200);
+    }, 3000);
+    more.click();
+  }
+
+  // x-web のパッシブ取得: 使う人が ⋯ を開いたときにも拾う（classic の #layers 監視の代わり）
+  let lastXwebMenu = null;
+  function captureXwebMenuIcons() {
+    const menu = document.querySelector('[role="menu"][data-open]');
+    if (!menu || menu === lastXwebMenu) return;
+    const items = menu.querySelectorAll('[role="menuitem"]');
+    if (!items.length) return;
+    lastXwebMenu = menu;
+    extractIconsFromMenuItems(items);
   }
 
   // 文字を打っている最中か。焦点が投稿欄にあるか、下書きが残っていれば触らない
@@ -2178,17 +2284,24 @@
     });
   }
 
-  // ---- x-web（ログアウト中に配られる新しいフロント） ----
+  // ---- x-web（新しいフロント。2026-12 からログイン中にも配られる） ----
   // 応答ヘッダーが x-server: x-web で、data-testid を1つも持たない。
-  // 投稿は [data-timeline-entry] > article で、引用カードは投稿の article の中に
-  // もう1段 [data-timeline-entry] > article として入る。一覧の entry は
-  // data-href="/<著者>/status/<id>" を持つ（会話ページの本体だけは持たない）
-  const XWEB_ARTICLE_SELECTOR = '[data-timeline-entry] > article';
+  // 投稿は「入れ物 > article」で、引用カードは投稿の article の中にもう1段
+  // 「入れ物 > article」として入る。一覧の入れ物は data-href="/<著者>/status/<id>"
+  // を持つ（会話ページの本体だけは持たない）。入れ物の印は版で違う:
+  //   ログアウト版（〜2026-10）: [data-timeline-entry]
+  //   ログイン版（2026-12 実測）: [data-navigation-stop]（一覧は role="article"、
+  //     引用は data-slot="embedded-tweet-frame"、会話の本体は data-href なし）
+  const XWEB_ENTRY_SELECTOR = '[data-timeline-entry], [data-navigation-stop]';
+  const XWEB_ARTICLE_SELECTOR = '[data-timeline-entry] > article, [data-navigation-stop] > article';
   const STATUS_PATH_RE = /^\/([A-Za-z0-9_]{1,15})\/status\/\d+$/;
 
+  function isXwebEntry(el) {
+    return Boolean(el && (el.hasAttribute('data-timeline-entry') || el.hasAttribute('data-navigation-stop')));
+  }
+
   function isXwebArticle(article) {
-    const entry = article.parentElement;
-    return Boolean(entry && entry.hasAttribute('data-timeline-entry'));
+    return isXwebEntry(article.parentElement);
   }
 
   // スマホ幅では投稿へのリンクが https://m.x.com/<著者>/status/<id>?launch_app_store=true
@@ -2215,7 +2328,7 @@
     if (own) return own;
     // 会話ページの本体: 日時のリンクが /<著者>/status/<id>。引用カードの中のリンクは除く
     for (const link of article.querySelectorAll('a[href*="/status/"]')) {
-      if (link.closest('[data-timeline-entry]') !== entry) continue;
+      if (link.closest(XWEB_ENTRY_SELECTOR) !== entry) continue;
       const author = statusAuthorFromHref(link.getAttribute('href'));
       if (author) return author;
     }
@@ -2226,11 +2339,21 @@
   // aria-haspopup="menu" を持つので、アイコン名で選ぶ。
   // リポストは元の投稿をもう1段 article で包むので、article ではなく
   // entry 単位で自分のものか見る（引用カードは別の entry なので除かれる）
+  // ログイン版はアイコンに名前（data-icon）が無い。ヘッダーの「もっと見る」は
+  // エンゲージメント行（[data-engagement-action]）より前にある最初のメニューボタン。
+  // 共有もメニューだが行の後ろにあるので除かれる
   function findXwebMoreButton(article) {
     const entry = article.parentElement;
     for (const icon of article.querySelectorAll('svg[data-icon="icon-more"]')) {
       const btn = icon.closest('button');
-      if (btn && btn.closest('[data-timeline-entry]') === entry) return btn;
+      if (btn && btn.closest(XWEB_ENTRY_SELECTOR) === entry) return btn;
+    }
+    const engagement = [...article.querySelectorAll('[data-engagement-action]')]
+      .find((el) => el.closest(XWEB_ENTRY_SELECTOR) === entry);
+    for (const btn of article.querySelectorAll('button[aria-haspopup="menu"]')) {
+      if (btn.closest(XWEB_ENTRY_SELECTOR) !== entry || btn.closest('.twblock-btn-container')) continue;
+      if (engagement && !(btn.compareDocumentPosition(engagement) & Node.DOCUMENT_POSITION_FOLLOWING)) return null;
+      return btn;
     }
     return null;
   }
@@ -2246,11 +2369,22 @@
   }
 
   // 引用カードには「もっと見る」が無い。アバターと名前の行の右端に置く
+  // 2026-12 のログイン版は名前がリンクでなく文字だけ。アバター（alt="@名前"）を含む
+  // x-middot-group（アバター・名前・日時）の親が行
   function placeXwebQuotedButtons(article, screenName) {
     const key = nameKey(screenName);
+    const entry = article.parentElement;
     let row = null;
     for (const link of article.querySelectorAll('a[href]')) {
       if (nameKey(link.getAttribute('href')) === '/' + key) { row = link.parentElement; break; }
+    }
+    if (!row) {
+      for (const img of article.querySelectorAll('img[alt^="@"]')) {
+        if (nameKey(img.getAttribute('alt').slice(1)) !== key || img.closest(XWEB_ENTRY_SELECTOR) !== entry) continue;
+        const group = img.closest('.x-middot-group');
+        if (group && article.contains(group.parentElement)) row = group.parentElement;
+        break;
+      }
     }
     if (!row || row === article || hasOwnContainer(row)) return;
     const buttons = createButtons(screenName);
@@ -2286,14 +2420,20 @@
   }
 
   // ---- x-web: ユーザー行・プロフィールの操作行・ホバーカード ----
-  // ログイン中の x-web はまだ一般には配られていないので、構造は x-web 本体を
-  // オフラインで動かすハーネス（tests/xweb-harness）で採った。
-  //  ユーザー行: [data-timeline-entry][data-href="/<名前>"] の中に article が無いもの。
+  // 2026-10 の構造は x-web 本体をオフラインで動かすハーネス（tests/xweb-harness）で、
+  // 2026-12 の構造はログイン中に配られた実物で採った。
+  //  ユーザー行: [data-href="/<名前>"] の入れ物の中に article が無いもの。
   //    名前の塊と Follow 系ボタンが justify-between の行に並ぶ
   //    （フォロー一覧・検索のユーザー・おすすめ・ブロック/ミュート一覧が同じ形）
   //  Follow 系ボタン: aria-label が "Follow @x" / "Unfollow @x" / "Unblock @x" のように
-  //    末尾が対象の @名前。ホバーカードだけは "Follow" で名前が付かない
+  //    末尾が対象の @名前。2026-10 のホバーカードだけは "Follow" で名前が付かない。
+  //    2026-12 からは span.inline-grid で包まれる（文言の切替用）。並べる相手は包みの方
   const USER_PATH_RE = /^\/([A-Za-z0-9_]{1,15})$/;
+
+  function xwebButtonSlot(btn) {
+    const parent = btn.parentElement;
+    return parent && parent.tagName === 'SPAN' && parent.parentElement ? parent : btn;
+  }
 
   // まだフォローしていない人の Follow は aria-label が "Follow" だけで名前が無く、
   // 文言は表示言語で変わる。名前で見つからなければ並び（形）で決める
@@ -2381,7 +2521,8 @@
   }
 
   function processXwebUserCells() {
-    document.querySelectorAll('[data-timeline-entry][data-href]').forEach((entry) => {
+    document.querySelectorAll('[data-href]').forEach((entry) => {
+      if (!isXwebEntry(entry) && entry.getAttribute('role') !== 'link') return;
       const m = (entry.getAttribute('data-href') || '').match(USER_PATH_RE);
       if (!m || entry.querySelector('article')) return;
       const screenName = m[1];
@@ -2389,17 +2530,36 @@
       // 通知の「〇〇さんがフォローしました」なども /<名前> を持つが Follow ボタンが無い
       const follow = findXwebFollowButton(entry, screenName) || findXwebCellAction(entry, screenName);
       if (!follow || !follow.parentElement) return;
-      placeXwebContainer(follow.parentElement, follow, screenName, 'twblock-xweb-user');
+      const slot = xwebButtonSlot(follow);
+      placeXwebContainer(slot.parentElement, slot, screenName, 'twblock-xweb-user');
     });
+  }
+
+  // 2026-12: アバター（/<名前>/photo へのリンク）の隣が [もっと見る][通知] のアイコン列。
+  // Follow とメッセージは下の別の行に幅いっぱいで並ぶので、こちらはアイコン列の先頭に置く
+  function placeXwebProfileIcons(screenName) {
+    const key = nameKey(screenName);
+    for (const link of document.querySelectorAll('a[href$="/photo"]')) {
+      const m = (link.getAttribute('href') || '').match(/^\/([A-Za-z0-9_]{1,15})\/photo$/);
+      if (!m || nameKey(m[1]) !== key || link.closest('[data-href], [data-side]')) continue;
+      const row = link.nextElementSibling;
+      if (!row || !row.querySelector('button[aria-haspopup="menu"]')) continue;
+      // 2026-10 の形はここに Follow まで並ぶ。そちらは processXwebProfileHeader の続きで扱う
+      if (findXwebFollowButton(row, screenName) || findXwebProfileFollow(row)) return false;
+      placeXwebContainer(row, null, screenName, 'twblock-xweb-profile');
+      return true;
+    }
+    return false;
   }
 
   // 操作行: [もっと見る][メッセージ][通知][Follow]。classic と同じく Follow の直前に置く
   function processXwebProfileHeader() {
     const screenName = getProfileScreenName();
     if (!screenName || isMe(screenName)) return;
+    if (placeXwebProfileIcons(screenName)) return;
     for (const icon of document.querySelectorAll('button[aria-haspopup="menu"] svg[data-icon="icon-more-dots-hor"]')) {
       const more = icon.closest('button');
-      if (more.closest('[data-timeline-entry], [data-side], .twblock-btn-container')) continue;
+      if (more.closest('[data-timeline-entry], [data-navigation-stop], [data-side], .twblock-btn-container')) continue;
       const row = more.parentElement;
       let follow = findXwebFollowButton(row, screenName);
       if (!follow || follow.parentElement !== row) follow = findXwebProfileFollow(row);
@@ -2425,7 +2585,23 @@
       for (const el of avatar.parentElement.children) {
         if (el !== avatar && !el.classList.contains('twblock-btn-container') && el.querySelector('button')) { group = el; break; }
       }
-      if (!group) return;
+      if (!group) {
+        // 2026-12: カードの幅が決まっていて、Follow の塊に足すと Follow の文言が
+        // 「Foll…」に潰れる。フォロー数の行（flex-wrap）の右端に置く
+        const key = nameKey(screenName);
+        for (const a of popup.querySelectorAll('a[href]')) {
+          const m = (a.getAttribute('href') || '').match(/^\/([A-Za-z0-9_]{1,15})\/(following|followers|verified_followers)$/);
+          if (!m || nameKey(m[1]) !== key || !a.parentElement) continue;
+          const stats = a.parentElement;
+          const container = placeXwebContainer(stats, null, screenName, 'twblock-xweb-hover');
+          if (container) {
+            container.classList.add('twblock-xweb-stats');
+            if (container !== stats.lastElementChild) stats.appendChild(container);
+          }
+          return;
+        }
+        return;
+      }
       const first = group.firstElementChild && group.firstElementChild.classList.contains('twblock-btn-container')
         ? group.firstElementChild.nextElementSibling
         : group.firstElementChild;
@@ -2623,6 +2799,7 @@
     try { processXwebUserCells(); } catch (err) { console.warn('[twblock] processXwebUserCells', err); }
     try { processXwebProfileHeader(); } catch (err) { console.warn('[twblock] processXwebProfileHeader', err); }
     try { processXwebHoverCards(); } catch (err) { console.warn('[twblock] processXwebHoverCards', err); }
+    try { captureXwebMenuIcons(); } catch (err) { console.warn('[twblock] captureXwebMenuIcons', err); }
     // 描画途中で取れなかった要素は、次の変化を待たずに自分で拾い直す。
     // （以前は X が出し続ける無関係な変化がフォールバックを兼ねていた）
     if (document.querySelector('[' + RETRY_ATTR + ']')) schedulePass(RETRY_PASS_DELAY);
@@ -2633,7 +2810,7 @@
   // 1秒に200回近く childList を動かす。全部に反応すると processAll が毎フレーム走り、
   // その仕事がキー入力と同じフレームに乗る。実測: 何もしていない画面で 44回/秒。
   // 仕事があるのは「data-testid を持つ要素が増えた」ときだけなので、そこで切る。
-  // x-web は data-testid を持たないので、投稿の入れ物（data-timeline-entry）も見る
+  // x-web は data-testid を持たないので、投稿の入れ物（data-timeline-entry / data-navigation-stop）も見る
   function isRelevant(records) {
     for (let i = 0; i < records.length; i++) {
       const added = records[i].addedNodes;
@@ -2642,8 +2819,9 @@
         if (node.nodeType !== 1) continue;
         // x-web: data-side はホバーカード、data-slot は Follow などのボタン（押すと作り直される）
         if (node.hasAttribute('data-testid') || node.hasAttribute('data-timeline-entry') ||
+            node.hasAttribute('data-navigation-stop') ||
             node.hasAttribute('data-side') || node.getAttribute('data-slot') === 'xds-button') return true;
-        if (node.firstElementChild && node.querySelector('[data-testid], [data-timeline-entry], [data-side], [data-slot="xds-button"]')) return true;
+        if (node.firstElementChild && node.querySelector('[data-testid], [data-timeline-entry], [data-navigation-stop], [data-side], [data-slot="xds-button"]')) return true;
       }
     }
     return false;

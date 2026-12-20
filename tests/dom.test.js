@@ -1391,6 +1391,141 @@ async function xwebHarnessTests() {
     check('再ログイン: バーが「ブロックに切替」「ミュート解除」に戻る',
       JSON.stringify(relogged.buttons) === '["switch","undo"]', JSON.stringify(relogged.buttons));
 
+    // ---------------------------------------------------------------
+    // 16. ログイン中の x-web（2026-12 に一般のアカウントへ配られた版）
+    //     入れ物は [data-navigation-stop]（data-timeline-entry ではない）、アイコンに
+    //     data-icon が無い、引用カードの名前はリンクでない、Follow は span.inline-grid で包まれる。
+    //     部品は実物から匿名化して切り出したもの（tests/xweb-loggedin.html）
+    // ---------------------------------------------------------------
+    const loggedIn = fs.readFileSync(path.join(__dirname, 'xweb-loggedin.html'), 'utf8');
+    const xwebCase = (name) => loggedIn.match(new RegExp('<template data-case="' + name + '">([\\s\\S]*?)</template>'))[1];
+    const settle = () => page.evaluate(() => new Promise((r) => setTimeout(r, 500)));
+
+    await mountXweb(xwebCase('timeline'), '/home');
+    await settle();
+    const lin = await page.evaluate(() => {
+      const tops = [...document.querySelectorAll('#root [data-navigation-stop] > article')]
+        .filter((a) => !a.parentElement.parentElement.closest('article'));
+      const quote = document.querySelector('#root [data-slot="embedded-tweet-frame"] > article');
+      const qc = quote && quote.querySelectorAll('.twblock-btn-container');
+      return {
+        authors: tops.map((a) => a.getAttribute('data-twblock-author')),
+        beforeMore: tops.map((a) => {
+          const conts = [...a.querySelectorAll('.twblock-btn-container')].filter((c) => !c.closest('[data-twblock-quoted]'));
+          return conts.length === 1 && conts[0].nextElementSibling &&
+            conts[0].nextElementSibling.getAttribute('aria-label') === 'More' &&
+            conts[0].getAttribute('data-screen-name') === a.getAttribute('data-twblock-author');
+        }),
+        quoted: quote && quote.getAttribute('data-twblock-quoted'),
+        quoteButtons: qc ? qc.length : 0,
+        quoteRow: Boolean(qc && qc[0] && qc[0].parentElement.querySelector(':scope > .x-middot-group')),
+        // 引用の中の引用（article を持たない小さいカード）には何もしない
+        nested: document.querySelectorAll('#root [data-slot="embedded-tweet-frame"] [role="link"][data-href] .twblock-btn-container').length,
+      };
+    });
+    check('ログイン版 x-web: 一覧の投稿の著者を data-href から取る',
+      JSON.stringify(lin.authors) === '["xw_user1","xw_user2"]', JSON.stringify(lin.authors));
+    check('ログイン版 x-web: 「もっと見る」（data-icon なし）の直前にボタンが1つ', lin.beforeMore.every(Boolean), JSON.stringify(lin.beforeMore));
+    check('ログイン版 x-web: 引用カードの名前の行にボタンが1つ',
+      lin.quoted === 'xw_user3' && lin.quoteButtons === 1 && lin.quoteRow, JSON.stringify(lin));
+    check('ログイン版 x-web: 引用の中の引用には出さない', lin.nested === 0, `got ${lin.nested}`);
+
+    await mountXweb(xwebCase('focal'), '/xw_user1/status/9001');
+    await settle();
+    const focal = await page.evaluate(() => {
+      const a = document.querySelector('#root [data-navigation-stop] > article');
+      const c = a.querySelectorAll('.twblock-btn-container');
+      return { author: a.getAttribute('data-twblock-author'), n: c.length, next: c[0] && c[0].nextElementSibling.getAttribute('aria-label') };
+    });
+    check('ログイン版 x-web: 会話の本体（data-href なし）も日時のリンクから著者を取る',
+      focal.author === 'xw_user1' && focal.n === 1 && focal.next === 'More', JSON.stringify(focal));
+
+    await mountXweb(xwebCase('users'), '/me_myself/following');
+    await settle();
+    const lusers = await page.evaluate(() => [...document.querySelectorAll('#root [role="link"][data-href]')].map((row) => {
+      const c = row.querySelectorAll('.twblock-btn-container');
+      const next = c[0] && c[0].nextElementSibling;
+      return {
+        name: row.getAttribute('data-href').slice(1),
+        n: c.length,
+        // X の包み（span.inline-grid）の手前。包みの中には入れない
+        beforeSlot: Boolean(next && next.tagName === 'SPAN' && next.querySelector('button[aria-label]')),
+        label: next && next.querySelector('button[aria-label]').getAttribute('aria-label'),
+      };
+    }));
+    check('ログイン版 x-web: ユーザー行（Follow・Unblock）の Follow の包みの手前に1つ',
+      lusers.length === 2 && lusers.every((u) => u.n === 1 && u.beforeSlot && u.label.endsWith('@' + u.name)), JSON.stringify(lusers));
+
+    await mountXweb(xwebCase('profile'), '/xw_user1');
+    await settle();
+    const lprof = await page.evaluate(() => {
+      const link = document.querySelector('#root a[href="/xw_user1/photo"]');
+      const row = link.nextElementSibling;
+      return {
+        first: row.firstElementChild.classList.contains('twblock-xweb-profile'),
+        name: row.firstElementChild.getAttribute('data-screen-name'),
+        total: document.querySelectorAll('#root .twblock-btn-container').length,
+      };
+    });
+    check('ログイン版 x-web: プロフィールはアバター横のアイコン列の先頭に1つ',
+      lprof.first && lprof.name === 'xw_user1' && lprof.total === 1, JSON.stringify(lprof));
+
+    await mountXweb(xwebCase('hover'), '/home');
+    await settle();
+    const lhover = await page.evaluate(() => {
+      const c = document.querySelectorAll('#root .twblock-btn-container');
+      const follow = document.querySelector('#root button[aria-label$="@xw_user1"]');
+      return {
+        n: c.length,
+        stats: Boolean(c[0] && c[0].parentElement.querySelector(':scope > a[href="/xw_user1/following"]') && !c[0].nextElementSibling),
+        // Follow の塊には足さない（足すと文言が「Foll…」に潰れる）
+        groupClean: !follow.closest('div').parentElement.querySelector('.twblock-btn-container'),
+      };
+    });
+    check('ログイン版 x-web: ホバーカードはフォロー数の行の右端に1つ、Follow の塊には足さない',
+      lhover.n === 1 && lhover.stats && lhover.groupClean, JSON.stringify(lhover));
+
+    // 押すと従来どおり API を叩いて投稿を畳む
+    await mountXweb(xwebCase('timeline'), '/home');
+    await settle();
+    await page.evaluate(() => {
+      window.__apiCalls = [];
+      document.querySelector('#root article[data-twblock-author="xw_user1"] .twblock-mute').click();
+    });
+    await page.evaluate(() => new Promise((r) => setTimeout(r, 900)));
+    const lacted = await page.evaluate(() => {
+      const a = document.querySelector('#root article[data-twblock-author="xw_user1"]');
+      return {
+        bar: a.firstElementChild.classList.contains('twblock-hidden-bar'),
+        calls: window.__apiCalls.filter((c) => /mutes\/users\/create/.test(c.url)).length,
+      };
+    });
+    check('ログイン版 x-web: ミュートすると API を1回叩いて投稿が畳まれる', lacted.bar && lacted.calls === 1, JSON.stringify(lacted));
+
+    // x-web の ⋯ メニュー（base-ui）は #layers でなく body 直下のポータルに出る。
+    // 使う人が開いたときに Block/Mute のアイコンを拾って、ボタンを X のアイコンに差し替える
+    await mountXweb(xwebCase('timeline'), '/home');
+    await settle();
+    await page.evaluate(() => {
+      const portal = document.createElement('div');
+      portal.setAttribute('data-base-ui-portal', '');
+      portal.innerHTML =
+        '<div role="presentation" data-open data-side="bottom"><div role="menu" data-open data-side="bottom">' +
+        '<div role="menuitem"><svg data-icon="icon-sound-off" viewBox="0 0 24 24" fill="currentColor"><path d="M1 1h2v2H1z"></path></svg>Mute @xw_user2</div>' +
+        '<div role="menuitem"><svg data-icon="icon-block" viewBox="0 0 24 24" fill="currentColor"><path d="M5 5h2v2H5z"></path></svg>Block @xw_user2</div>' +
+        '</div></div>';
+      document.body.appendChild(portal);
+    });
+    await settle();
+    const licons = await page.evaluate(() => {
+      const btn = (cls) => document.querySelector('#root article[data-twblock-author="xw_user2"] ' + cls + ' svg path');
+      const out = { block: btn('.twblock-block') && btn('.twblock-block').getAttribute('d'), mute: btn('.twblock-mute') && btn('.twblock-mute').getAttribute('d') };
+      document.querySelector('[data-base-ui-portal]').remove();
+      return out;
+    });
+    check('ログイン版 x-web: ⋯ メニューから X の Block/Mute アイコンを拾って差し替える',
+      licons.block === 'M5 5h2v2H5z' && licons.mute === 'M1 1h2v2H1z', JSON.stringify(licons));
+
 
   } finally {
     await browser.close();

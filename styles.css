@@ -122,11 +122,12 @@ div:has([data-testid$="-follow"], [data-testid$="-unfollow"]) > .twblock-btn-con
    から作る。実測（ダーク）: 本文 #fff / 補足 rgba(255,255,255,.6) /
    輪郭 rgba(255,255,255,.15)。ライトでも同じ比率で黒から作られる */
 
-/* ボタン: ヘッダー右端の「もっと見る」と同じ 32px の丸。アイコンは
-   エンゲージメント行と同じ 18px で、色も「もっと見る」と同じ本文色。
+/* ボタン: ヘッダー右端の「もっと見る」と同じ 32px の枠・16px のアイコン・4px 間隔
+   （X の Grok と ⋯ の並びと同じ gap-1。2026-12 実測）。色も ⋯ と同じ --x-fg-tertiary。
+   変数の無い版（2026-10 のログアウト版）では行の文字色を継ぐ。
    -8px は「もっと見る」と同じ -my-2（行の高さを押し広げない） */
 .twblock-btn-container.twblock-xweb {
-  gap: 0;
+  gap: 4px;
   margin: -8px 0;
 }
 
@@ -136,12 +137,12 @@ div:has([data-testid$="-follow"], [data-testid$="-unfollow"]) > .twblock-btn-con
 }
 
 .twblock-btn-container.twblock-xweb .twblock-btn:not(:hover):not(.twblock-success) {
-  color: inherit;
+  color: var(--x-fg-tertiary, currentColor);
 }
 
 .twblock-btn-container.twblock-xweb .twblock-btn svg {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
 }
 
 .twblock-btn-container.twblock-xweb .twblock-btn::before {
@@ -158,25 +159,29 @@ div:has([data-testid$="-follow"], [data-testid$="-unfollow"]) > .twblock-btn-con
 
 /* 畳んだ投稿のバー。投稿の余白は外側の entry（px-horizontal py-vertical）が持つので、
    こちらは余白を足さず、アバターの左端に文字をそろえる */
-[data-timeline-entry] > article > .twblock-hidden-bar {
+[data-timeline-entry] > article > .twblock-hidden-bar,
+[data-navigation-stop] > article > .twblock-hidden-bar {
   padding: 0;
   min-height: 32px;
   font-family: inherit;
 }
 
 /* 引用カードの中は X 自身が 12px（p-3）の余白を取っている */
-article [data-timeline-entry] > article > .twblock-hidden-bar {
+article [data-timeline-entry] > article > .twblock-hidden-bar,
+article [data-navigation-stop] > article > .twblock-hidden-bar {
   padding: 12px;
 }
 
-[data-timeline-entry] > article > .twblock-hidden-bar .twblock-hidden-label {
+[data-timeline-entry] > article > .twblock-hidden-bar .twblock-hidden-label,
+[data-navigation-stop] > article > .twblock-hidden-bar .twblock-hidden-label {
   color: color-mix(in srgb, currentColor 60%, transparent);
   font-size: 15px;
   line-height: 20px;
 }
 
 /* X の輪郭ボタン（「@ポスト」など）を 32px にしたもの */
-[data-timeline-entry] > article > .twblock-hidden-bar .twblock-show-btn {
+[data-timeline-entry] > article > .twblock-hidden-bar .twblock-show-btn,
+[data-navigation-stop] > article > .twblock-hidden-bar .twblock-show-btn {
   height: 32px;
   padding: 0 16px;
   border-radius: 9999px;
@@ -187,12 +192,14 @@ article [data-timeline-entry] > article > .twblock-hidden-bar {
 }
 
 /* 「ブロックに切替」の赤だけは残す */
-[data-timeline-entry] > article > .twblock-hidden-bar .twblock-show-btn:not(.twblock-bar-danger) {
+[data-timeline-entry] > article > .twblock-hidden-bar .twblock-show-btn:not(.twblock-bar-danger),
+[data-navigation-stop] > article > .twblock-hidden-bar .twblock-show-btn:not(.twblock-bar-danger) {
   border-color: color-mix(in srgb, currentColor 15%, transparent);
   color: inherit;
 }
 
-[data-timeline-entry] > article > .twblock-hidden-bar .twblock-show-btn:hover:not(:disabled) {
+[data-timeline-entry] > article > .twblock-hidden-bar .twblock-show-btn:hover:not(:disabled),
+[data-navigation-stop] > article > .twblock-hidden-bar .twblock-show-btn:hover:not(:disabled) {
   background-color: color-mix(in srgb, currentColor 10%, transparent);
 }
 
@@ -358,6 +365,22 @@ article [data-timeline-entry] > article > .twblock-hidden-bar {
 .twblock-btn-container.twblock-xweb-hover .twblock-btn svg {
   width: 18px;
   height: 18px;
+}
+
+/* 2026-12 のホバーカード: フォロー数の行の右端。行は文字の高さなので、
+   ユーザー行と同じ 32px にする */
+.twblock-btn-container.twblock-xweb-hover.twblock-xweb-stats {
+  margin-left: auto;
+}
+
+.twblock-btn-container.twblock-xweb-hover.twblock-xweb-stats .twblock-btn {
+  width: 32px;
+  height: 32px;
+}
+
+.twblock-btn-container.twblock-xweb-hover.twblock-xweb-stats .twblock-btn svg {
+  width: 16px;
+  height: 16px;
 }
 
 /* スマホ幅で操作行に入りきらないとき（content.js の fitProfileRow が付ける）:
