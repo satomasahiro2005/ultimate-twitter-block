@@ -1488,6 +1488,10 @@
     // 畳まれている間は本文が display:none なだけで中身は残っているので判定できる
     const author = extractAuthorScreenName(tweet);
     if (author && nameKey(author) === key) return true;
+    if (isXwebArticle(tweet)) {
+      const xrt = extractXwebReposter(tweet);
+      return Boolean(xrt && nameKey(xrt.name) === key);
+    }
     const rt = extractRetweetInfo(tweet);
     return Boolean(rt && nameKey(rt.retweeter) === key);
   }
@@ -2067,7 +2071,13 @@
     const buttons = createButtons(screenName);
     if (!buttons) return;
     buttons.classList.add('twblock-tweet', 'twblock-xweb');
-    more.parentElement.insertBefore(buttons, more);
+    // 会話の本体はヘッダーに X 自身の Grok（⋯ と同じ 32px・16px）が並ぶ。そこではそれと同じ形にする。
+    // 一覧の投稿のヘッダーは ⋯ だけなので、下の Grok・ブックマーク・共有の形に合わせる（CSS）
+    const row = more.parentElement;
+    // Grok は幅が狭いと消える span に包まれている（@max-[290px]/post:hidden）
+    buttons.classList.toggle('twblock-xweb-compact', [...row.children].some((el) =>
+      el !== more && (el.tagName === 'BUTTON' || Boolean(el.querySelector('button')))));
+    row.insertBefore(buttons, more);
     syncContainer(buttons, screenName);
   }
 
@@ -2099,6 +2109,31 @@
     syncContainer(buttons, screenName);
   }
 
+  // 2026-12: リポストは article の先頭の行が [リポストのアイコン][<a href="/名前">〇〇 reposted</a>]
+  function extractXwebReposter(article) {
+    const row = article.firstElementChild;
+    if (!row || row.classList.contains('twblock-hidden-bar') ||
+        !row.querySelector(':scope > * > svg[data-icon^="icon-repost"], :scope > svg[data-icon^="icon-repost"]')) return null;
+    for (const a of row.querySelectorAll('a[href]')) {
+      const m = (a.getAttribute('href') || '').match(USER_PATH_RE);
+      if (m) return { name: m[1], row };
+    }
+    return null;
+  }
+
+  // classic と同じく「〇〇 reposted」の行の末尾にリポストした人のボタンを置く
+  function placeXwebRepostButtons(article) {
+    const rt = extractXwebReposter(article);
+    if (!rt || isMe(rt.name) || hasOwnContainer(rt.row)) return;
+    const buttons = createButtons(rt.name);
+    if (!buttons) return;
+    buttons.classList.add('twblock-tweet', 'twblock-repost', 'twblock-xweb-repost');
+    rt.row.appendChild(buttons);
+    syncContainer(buttons, rt.name);
+    // リポストした人を対象に操作したときも、この記事を畳めるようにする
+    article.setAttribute(RETWEETER_ATTR, nameKey(rt.name));
+  }
+
   function processXweb() {
     const articles = document.querySelectorAll(XWEB_ARTICLE_SELECTOR + ':not([' + PROCESSED + '])');
     articles.forEach((article) => {
@@ -2109,9 +2144,11 @@
       }
       article.setAttribute(PROCESSED, '1');
       article.removeAttribute(RETRY_ATTR);
+      const quoted = Boolean(article.parentElement.closest('article'));
+      // 自分の投稿を他の人がリポストしたときも、リポストした人のボタンは出す
+      if (!quoted) placeXwebRepostButtons(article);
       if (isMe(author)) return;
 
-      const quoted = Boolean(article.parentElement.closest('article'));
       article.setAttribute(quoted ? QUOTED_ATTR : AUTHOR_ATTR, nameKey(author));
       if (quoted) placeXwebQuotedButtons(article, author);
       else placeXwebPostButtons(article, author);
@@ -2172,8 +2209,8 @@
   }
 
   // row の直下に screenName のコンテナを1つだけ置き、before の直前に並べる。
-  // before が null なら行の先頭。X の要素は動かさない（React の差分が壊れる）
-  function placeXwebContainer(row, before, screenName, kind) {
+  // before が null なら行の先頭、atEnd なら行の末尾。X の要素は動かさない（React の差分が壊れる）
+  function placeXwebContainer(row, before, screenName, kind, atEnd) {
     let container = null;
     row.querySelectorAll(':scope > .twblock-btn-container').forEach((el) => {
       if (!container && nameKey(el.getAttribute('data-screen-name')) === nameKey(screenName)) container = el;
@@ -2184,8 +2221,12 @@
       if (!container) return;
       container.classList.add(kind);
     }
-    const anchor = before || row.firstElementChild;
-    if (container !== anchor && container.nextElementSibling !== anchor) row.insertBefore(container, anchor);
+    if (atEnd) {
+      if (container !== row.lastElementChild) row.appendChild(container);
+    } else {
+      const anchor = before || row.firstElementChild;
+      if (container !== anchor && container.nextElementSibling !== anchor) row.insertBefore(container, anchor);
+    }
     syncContainer(container, screenName);
     return container;
   }
@@ -2239,7 +2280,8 @@
   }
 
   // 2026-12: アバター（/<名前>/photo へのリンク）の隣が [もっと見る][通知] のアイコン列。
-  // Follow とメッセージは下の別の行に幅いっぱいで並ぶので、こちらはアイコン列の先頭に置く
+  // Follow とメッセージは下の別の行に幅いっぱいで並ぶ。classic の [⋯][通知][こちら][Follow] と
+  // 同じ順になるよう、アイコン列の末尾に置く
   function placeXwebProfileIcons(screenName) {
     const key = nameKey(screenName);
     for (const link of document.querySelectorAll('a[href$="/photo"]')) {
@@ -2249,7 +2291,7 @@
       if (!row || !row.querySelector('button[aria-haspopup="menu"]')) continue;
       // 2026-10 の形はここに Follow まで並ぶ。そちらは processXwebProfileHeader の続きで扱う
       if (findXwebFollowButton(row, screenName) || findXwebProfileFollow(row)) return false;
-      placeXwebContainer(row, null, screenName, 'twblock-xweb-profile');
+      placeXwebContainer(row, null, screenName, 'twblock-xweb-profile', true);
       return true;
     }
     return false;
@@ -2296,11 +2338,8 @@
           const m = (a.getAttribute('href') || '').match(/^\/([A-Za-z0-9_]{1,15})\/(following|followers|verified_followers)$/);
           if (!m || nameKey(m[1]) !== key || !a.parentElement) continue;
           const stats = a.parentElement;
-          const container = placeXwebContainer(stats, null, screenName, 'twblock-xweb-hover');
-          if (container) {
-            container.classList.add('twblock-xweb-stats');
-            if (container !== stats.lastElementChild) stats.appendChild(container);
-          }
+          const container = placeXwebContainer(stats, null, screenName, 'twblock-xweb-hover', true);
+          if (container) container.classList.add('twblock-xweb-stats');
           return;
         }
         return;

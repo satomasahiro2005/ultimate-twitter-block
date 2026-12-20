@@ -1429,16 +1429,52 @@ async function xwebHarnessTests() {
     check('ログイン版 x-web: 引用カードの名前の行にボタンが1つ',
       lin.quoted === 'xw_user3' && lin.quoteButtons === 1 && lin.quoteRow, JSON.stringify(lin));
     check('ログイン版 x-web: 引用の中の引用には出さない', lin.nested === 0, `got ${lin.nested}`);
+    const linCompact = await page.evaluate(() => document.querySelectorAll('#root .twblock-xweb-compact').length);
+    check('ログイン版 x-web: 一覧の投稿は下の Grok・ブックマーク・共有の形（compact にしない）', linCompact === 0, `got ${linCompact}`);
+
+    // リポスト: classic と同じく「〇〇 reposted」の行にリポストした人のボタン
+    await mountXweb(xwebCase('repost'), '/home');
+    await settle();
+    const lrp = await page.evaluate(() => {
+      const a = document.querySelector('#root [data-navigation-stop] > article');
+      const row = a.firstElementChild;
+      const c = row.querySelector(':scope > .twblock-btn-container');
+      return {
+        reposter: c && c.getAttribute('data-screen-name'),
+        repostClass: Boolean(c && c.classList.contains('twblock-xweb-repost')),
+        attr: a.getAttribute('data-twblock-retweeter'),
+        author: a.getAttribute('data-twblock-author'),
+        header: [...a.querySelectorAll('.twblock-btn-container')].filter((x) => x !== c).map((x) => x.getAttribute('data-screen-name')),
+      };
+    });
+    check('ログイン版 x-web: リポストの行にリポストした人のボタン、ヘッダーに投稿者のボタン',
+      lrp.reposter === 'xw_user2' && lrp.repostClass && lrp.attr === 'xw_user2' && lrp.author === 'xw_user1' &&
+      JSON.stringify(lrp.header) === '["xw_user1"]', JSON.stringify(lrp));
+    await page.evaluate(() => {
+      window.__apiCalls = [];
+      document.querySelector('#root .twblock-xweb-repost .twblock-mute').click();
+    });
+    await page.evaluate(() => new Promise((r) => setTimeout(r, 900)));
+    const lrpActed = await page.evaluate(() => {
+      const a = document.querySelector('#root [data-navigation-stop] > article');
+      return { bar: a.firstElementChild.classList.contains('twblock-hidden-bar'), calls: window.__apiCalls.filter((c) => /mutes\/users\/create/.test(c.url)).length };
+    });
+    check('ログイン版 x-web: リポストした人をミュートすると、その記事が畳まれる', lrpActed.bar && lrpActed.calls === 1, JSON.stringify(lrpActed));
 
     await mountXweb(xwebCase('focal'), '/xw_user1/status/9001');
     await settle();
     const focal = await page.evaluate(() => {
       const a = document.querySelector('#root [data-navigation-stop] > article');
       const c = a.querySelectorAll('.twblock-btn-container');
-      return { author: a.getAttribute('data-twblock-author'), n: c.length, next: c[0] && c[0].nextElementSibling.getAttribute('aria-label') };
+      return {
+        author: a.getAttribute('data-twblock-author'), n: c.length,
+        next: c[0] && c[0].nextElementSibling.getAttribute('aria-label'),
+        compact: Boolean(c[0] && c[0].classList.contains('twblock-xweb-compact')),
+      };
     });
     check('ログイン版 x-web: 会話の本体（data-href なし）も日時のリンクから著者を取る',
       focal.author === 'xw_user1' && focal.n === 1 && focal.next === 'More', JSON.stringify(focal));
+    check('ログイン版 x-web: 会話の本体はヘッダーの Grok と同じ形にする', focal.compact, JSON.stringify(focal));
 
     await mountXweb(xwebCase('users'), '/me_myself/following');
     await settle();
@@ -1462,13 +1498,16 @@ async function xwebHarnessTests() {
       const link = document.querySelector('#root a[href="/xw_user1/photo"]');
       const row = link.nextElementSibling;
       return {
-        first: row.firstElementChild.classList.contains('twblock-xweb-profile'),
-        name: row.firstElementChild.getAttribute('data-screen-name'),
+        last: row.lastElementChild.classList.contains('twblock-xweb-profile'),
+        // 間に通知（フォロー中のときだけ出る）が挟まることがある
+        afterMore: Boolean(row.querySelector('button[aria-label="More"]') &&
+          (row.querySelector('button[aria-label="More"]').compareDocumentPosition(row.lastElementChild) & Node.DOCUMENT_POSITION_FOLLOWING)),
+        name: row.lastElementChild.getAttribute('data-screen-name'),
         total: document.querySelectorAll('#root .twblock-btn-container').length,
       };
     });
-    check('ログイン版 x-web: プロフィールはアバター横のアイコン列の先頭に1つ',
-      lprof.first && lprof.name === 'xw_user1' && lprof.total === 1, JSON.stringify(lprof));
+    check('ログイン版 x-web: プロフィールは classic と同じく ⋯ の後ろ（アイコン列の末尾）に1つ',
+      lprof.last && lprof.afterMore && lprof.name === 'xw_user1' && lprof.total === 1, JSON.stringify(lprof));
 
     await mountXweb(xwebCase('hover'), '/home');
     await settle();
@@ -1518,7 +1557,8 @@ async function xwebHarnessTests() {
     });
     await settle();
     const licons = await page.evaluate(() => {
-      const btn = (cls) => document.querySelector('#root article[data-twblock-author="xw_user2"] ' + cls + ' svg path');
+      // 前のテストで xw_user1・xw_user2 はミュート済み（ボタンは済みの表示）なので、引用の xw_user3 で見る
+      const btn = (cls) => document.querySelector('#root [data-twblock-quoted="xw_user3"] ' + cls + ' svg path');
       const out = { block: btn('.twblock-block') && btn('.twblock-block').getAttribute('d'), mute: btn('.twblock-mute') && btn('.twblock-mute').getAttribute('d') };
       document.querySelector('[data-base-ui-portal]').remove();
       return out;

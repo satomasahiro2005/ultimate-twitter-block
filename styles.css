@@ -122,36 +122,62 @@ div:has([data-testid$="-follow"], [data-testid$="-unfollow"]) > .twblock-btn-con
    から作る。実測（ダーク）: 本文 #fff / 補足 rgba(255,255,255,.6) /
    輪郭 rgba(255,255,255,.15)。ライトでも同じ比率で黒から作られる */
 
-/* ボタン: ヘッダー右端の「もっと見る」と同じ 32px の枠・16px のアイコン・4px 間隔
-   （X の Grok と ⋯ の並びと同じ gap-1。2026-12 実測）。色も ⋯ と同じ --x-fg-tertiary。
+/* ボタン: 下のエンゲージメント行の Grok・ブックマーク・共有と同じ形にする（2026-12 実測）。
+   36px の枠を隙間なく並べ（中心どうし 36px）、アイコン 18.75px、色 --x-fg-secondary。
+   ⋯ は 32px で行の gap-1（4px）の右にあり、中心が下の共有の 1px 左に来る。
+   右に -3px 寄せると、こちらの2つが下の Grok・ブックマークと同じ列に並ぶ。
    変数の無い版（2026-10 のログアウト版）では行の文字色を継ぐ。
-   -8px は「もっと見る」と同じ -my-2（行の高さを押し広げない） */
+   -10px は行の高さを押し広げないため（⋯ の -my-2 と同じ考え） */
 .twblock-btn-container.twblock-xweb {
+  gap: 0;
+  margin: -10px -3px -10px 0;
+}
+
+.twblock-btn-container.twblock-xweb .twblock-btn {
+  width: 36px;
+  height: 36px;
+}
+
+.twblock-btn-container.twblock-xweb .twblock-btn:not(:hover):not(.twblock-success) {
+  color: var(--x-fg-secondary, currentColor);
+}
+
+.twblock-btn-container.twblock-xweb .twblock-btn svg {
+  width: 18.75px;
+  height: 18.75px;
+}
+
+.twblock-btn-container.twblock-xweb .twblock-btn::before {
+  width: 36px;
+  height: 36px;
+  margin: -18px;
+}
+
+.twblock-btn-container.twblock-xweb .twblock-btn::after {
+  width: 36px;
+  height: 36px;
+  margin: -18px;
+}
+
+/* 会話の本体: ヘッダーに X の Grok が ⋯ と並ぶ（どちらも 32px の枠・16px・gap-1）。
+   そこではこちらもその形にして、[Grok][ブロック][ミュート][⋯] を同じ間隔で並べる */
+.twblock-btn-container.twblock-xweb.twblock-xweb-compact {
   gap: 4px;
   margin: -8px 0;
 }
 
-.twblock-btn-container.twblock-xweb .twblock-btn {
+.twblock-btn-container.twblock-xweb.twblock-xweb-compact .twblock-btn {
   width: 32px;
   height: 32px;
 }
 
-.twblock-btn-container.twblock-xweb .twblock-btn:not(:hover):not(.twblock-success) {
-  color: var(--x-fg-tertiary, currentColor);
-}
-
-.twblock-btn-container.twblock-xweb .twblock-btn svg {
+.twblock-btn-container.twblock-xweb.twblock-xweb-compact .twblock-btn svg {
   width: 16px;
   height: 16px;
 }
 
-.twblock-btn-container.twblock-xweb .twblock-btn::before {
-  width: 32px;
-  height: 32px;
-  margin: -16px;
-}
-
-.twblock-btn-container.twblock-xweb .twblock-btn::after {
+.twblock-btn-container.twblock-xweb.twblock-xweb-compact .twblock-btn::before,
+.twblock-btn-container.twblock-xweb.twblock-xweb-compact .twblock-btn::after {
   width: 32px;
   height: 32px;
   margin: -16px;
@@ -226,6 +252,21 @@ article [data-navigation-stop] > article > .twblock-hidden-bar {
   width: 24px;
   height: 26px;
   margin: -13px -12px;
+}
+
+/* x-web の「〇〇 reposted」の行: 行の gap-2（8px）を classic と同じ 4px に詰め、
+   アイコンは行のリポストのアイコン（16px）と同じ大きさ・同じ色（行の text-secondary）にする */
+.twblock-btn-container.twblock-repost.twblock-xweb-repost {
+  margin-left: -4px;
+}
+
+.twblock-btn-container.twblock-repost.twblock-xweb-repost .twblock-btn:not(:hover):not(.twblock-success) {
+  color: var(--x-fg-secondary, currentColor);
+}
+
+.twblock-btn-container.twblock-repost.twblock-xweb-repost .twblock-btn svg {
+  width: 16px;
+  height: 16px;
 }
 
 /* プロフィール: Followボタンと同じ高さ(36px)の丸ボタン */
