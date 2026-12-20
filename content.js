@@ -2163,6 +2163,18 @@
         hideElement(article, author);
       }
     });
+
+    // X はヘッダーを描き直すと、こちらが入れたボタンを落とすことがある（会話の本体で実測）。
+    // 処理済みの投稿も毎回見て、無ければ入れ直す
+    document.querySelectorAll(XWEB_ARTICLE_SELECTOR).forEach((article) => {
+      const author = article.getAttribute(AUTHOR_ATTR);
+      if (author) {
+        placeXwebPostButtons(article, author);
+        return;
+      }
+      const quotedAuthor = article.getAttribute(QUOTED_ATTR);
+      if (quotedAuthor) placeXwebQuotedButtons(article, quotedAuthor);
+    });
   }
 
   // ---- x-web: ユーザー行・プロフィールの操作行・ホバーカード ----
