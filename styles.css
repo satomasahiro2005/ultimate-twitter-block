@@ -159,8 +159,10 @@ div:has([data-testid$="-follow"], [data-testid$="-unfollow"]) > .twblock-btn-con
   margin: -18px;
 }
 
-/* 会話の本体: ヘッダーに X の Grok が ⋯ と並ぶ（どちらも 32px の枠・16px・gap-1）。
-   そこではこちらもその形にして、[Grok][ブロック][ミュート][⋯] を同じ間隔で並べる */
+/* 会話の本体: ヘッダーに X の Grok が ⋯ と並ぶ（どちらも 32px の枠・gap-1）。
+   枠と間隔はそれに合わせて [Grok][ブロック][ミュート][⋯] を 36px おきに並べる。
+   アイコンは Grok（16px で枠いっぱいの絵）と同じ大きさに見えるよう、絵に余白のある
+   ブロック/ミュートは一覧と同じ 18.75px にする（16px だと 12px ほどに見えて小さい） */
 .twblock-btn-container.twblock-xweb.twblock-xweb-compact {
   gap: 4px;
   margin: -8px 0;
@@ -172,8 +174,8 @@ div:has([data-testid$="-follow"], [data-testid$="-unfollow"]) > .twblock-btn-con
 }
 
 .twblock-btn-container.twblock-xweb.twblock-xweb-compact .twblock-btn svg {
-  width: 16px;
-  height: 16px;
+  width: 18.75px;
+  height: 18.75px;
 }
 
 .twblock-btn-container.twblock-xweb.twblock-xweb-compact .twblock-btn::before,
@@ -364,6 +366,11 @@ article [data-navigation-stop] > article > .twblock-hidden-bar {
   gap: 8px;
 }
 
+/* ホバーカード: [メッセージ][Follow] の塊の gap-1.5（6px）と同じ間隔 */
+.twblock-btn-container.twblock-xweb-hover {
+  gap: 6px;
+}
+
 .twblock-btn-container.twblock-xweb-user .twblock-btn,
 .twblock-btn-container.twblock-xweb-profile .twblock-btn,
 .twblock-btn-container.twblock-xweb-hover .twblock-btn {
@@ -406,22 +413,6 @@ article [data-navigation-stop] > article > .twblock-hidden-bar {
 .twblock-btn-container.twblock-xweb-hover .twblock-btn svg {
   width: 18px;
   height: 18px;
-}
-
-/* 2026-12 のホバーカード: フォロー数の行の右端。行は文字の高さなので、
-   ユーザー行と同じ 32px にする */
-.twblock-btn-container.twblock-xweb-hover.twblock-xweb-stats {
-  margin-left: auto;
-}
-
-.twblock-btn-container.twblock-xweb-hover.twblock-xweb-stats .twblock-btn {
-  width: 32px;
-  height: 32px;
-}
-
-.twblock-btn-container.twblock-xweb-hover.twblock-xweb-stats .twblock-btn svg {
-  width: 16px;
-  height: 16px;
 }
 
 /* スマホ幅で操作行に入りきらないとき（content.js の fitProfileRow が付ける）:

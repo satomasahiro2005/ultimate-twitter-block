@@ -1514,15 +1514,16 @@ async function xwebHarnessTests() {
     const lhover = await page.evaluate(() => {
       const c = document.querySelectorAll('#root .twblock-btn-container');
       const follow = document.querySelector('#root button[aria-label$="@xw_user1"]');
+      const group = follow.parentElement.parentElement;
       return {
         n: c.length,
-        stats: Boolean(c[0] && c[0].parentElement.querySelector(':scope > a[href="/xw_user1/following"]') && !c[0].nextElementSibling),
-        // Follow の塊には足さない（足すと文言が「Foll…」に潰れる）
-        groupClean: !follow.closest('div').parentElement.querySelector('.twblock-btn-container'),
+        // classic と同じく Follow の側: [こちら][メッセージ][Follow] の塊の先頭
+        first: Boolean(c[0] && group.firstElementChild === c[0]),
+        name: c[0] && c[0].getAttribute('data-screen-name'),
       };
     });
-    check('ログイン版 x-web: ホバーカードはフォロー数の行の右端に1つ、Follow の塊には足さない',
-      lhover.n === 1 && lhover.stats && lhover.groupClean, JSON.stringify(lhover));
+    check('ログイン版 x-web: ホバーカードは [メッセージ][Follow] の塊の先頭に1つ',
+      lhover.n === 1 && lhover.first && lhover.name === 'xw_user1', JSON.stringify(lhover));
 
     // 押すと従来どおり API を叩いて投稿を畳む
     await mountXweb(xwebCase('timeline'), '/home');

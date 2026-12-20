@@ -2331,17 +2331,7 @@
         if (el !== avatar && !el.classList.contains('twblock-btn-container') && el.querySelector('button')) { group = el; break; }
       }
       if (!group) {
-        // 2026-12: カードの幅が決まっていて、Follow の塊に足すと Follow の文言が
-        // 「Foll…」に潰れる。フォロー数の行（flex-wrap）の右端に置く
-        const key = nameKey(screenName);
-        for (const a of popup.querySelectorAll('a[href]')) {
-          const m = (a.getAttribute('href') || '').match(/^\/([A-Za-z0-9_]{1,15})\/(following|followers|verified_followers)$/);
-          if (!m || nameKey(m[1]) !== key || !a.parentElement) continue;
-          const stats = a.parentElement;
-          const container = placeXwebContainer(stats, null, screenName, 'twblock-xweb-hover', true);
-          if (container) container.classList.add('twblock-xweb-stats');
-          return;
-        }
+        placeXwebHoverInFollowGroup(popup, screenName);
         return;
       }
       const first = group.firstElementChild && group.firstElementChild.classList.contains('twblock-btn-container')
@@ -2349,6 +2339,53 @@
         : group.firstElementChild;
       placeXwebContainer(group, first, screenName, 'twblock-xweb-hover');
     });
+  }
+
+  // 2026-12: アバターは包みの中で、[メッセージ][Follow] の塊はその隣。classic と同じく
+  // Follow の側（塊の先頭）に置く。カードの幅は w-[324px] で決まっていて、そのままだと
+  // Follow の文言が「Foll…」に潰れるので、足りない分だけカードを広げる
+  function placeXwebHoverInFollowGroup(popup, screenName) {
+    const follow = findXwebFollowButton(popup, screenName);
+    if (!follow) return;
+    const group = xwebButtonSlot(follow).parentElement;
+    const row = group.parentElement;
+    if (!row) return;
+    const head = group.firstElementChild;
+    const container = placeXwebContainer(group,
+      head && head.classList.contains('twblock-btn-container') ? head.nextElementSibling : head,
+      screenName, 'twblock-xweb-hover');
+    if (container) fitXwebHoverCard(popup, row, group, container);
+  }
+
+  // こちらを外したときの行の空き（X 本来の余白）を測り、こちらの幅に足りない分だけ
+  // カードを広げる。Follow の文言（言語・フォロー状態）で空きが変わるので毎回測る。
+  // 外して測って戻すのは同じタスクの中なので、画面には出ない
+  function fitXwebHoverCard(popup, row, group, container) {
+    let card = null;
+    for (let el = row; el && el !== popup.parentElement; el = el.parentElement) {
+      if (/(^|\s)w-\[\d+px\]/.test(el.className || '')) { card = el; break; }
+    }
+    if (!card) return;
+    const now = card.offsetWidth;
+    const base = card.dataset.twblockBaseWidth ? parseFloat(card.dataset.twblockBaseWidth) : now;
+    card.dataset.twblockBaseWidth = String(base);
+    const rowGap = parseFloat(getComputedStyle(row).columnGap) || 0;
+    const groupGap = parseFloat(getComputedStyle(group).columnGap) || 0;
+    container.style.display = 'none';
+    let used = 0;
+    let n = 0;
+    for (const el of row.children) {
+      used += el.offsetWidth;
+      n++;
+    }
+    const free = row.clientWidth - used - rowGap * Math.max(n - 1, 0);
+    container.style.display = '';
+    const need = container.offsetWidth + groupGap;
+    // 今の幅で測った空きから、すでに広げた分を引いたものが X 本来の空き
+    // offsetWidth は整数に丸められるので、足りないときは 1px 余分に取る
+    const deficit = need - (free - (now - base));
+    const target = Math.ceil(base + (deficit > 0 ? deficit + 1 : 0));
+    if (Math.abs(target - now) >= 1) card.style.width = target + 'px';
   }
 
   // ---- ボタン挿入: 全Followボタン共通処理 ----
