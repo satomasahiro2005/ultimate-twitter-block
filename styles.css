@@ -124,13 +124,13 @@ div:has([data-testid$="-follow"], [data-testid$="-unfollow"]) > .twblock-btn-con
 
 /* ボタン: 下のエンゲージメント行の Grok・ブックマーク・共有と同じ形にする（2026-12 実測）。
    36px の枠を隙間なく並べ（中心どうし 36px）、アイコン 18.75px。
-   ⋯ は 32px で行の gap-1（4px）の右にあり、中心が下の共有の 1px 左に来る。
-   右に -3px 寄せると、こちらの2つが下の Grok・ブックマークと同じ列に並ぶ。
+   ⋯ は 32px で行の gap-1（4px）の右にある（⋯ の位置は下の data-twblock-more で共有の列に合わせる）。
+   右に -2px 寄せると、こちらの2つが下の Grok・ブックマークと同じ列に並ぶ。
    変数の無い版（2026-10 のログアウト版）では行の文字色を継ぐ。
    -10px は行の高さを押し広げないため（⋯ の -my-2 と同じ考え） */
 .twblock-btn-container.twblock-tweet.twblock-xweb {
   gap: 0;
-  margin: -10px -3px -10px 0;
+  margin: -10px -2px -10px 0;
 }
 
 .twblock-btn-container.twblock-tweet.twblock-xweb .twblock-btn {
@@ -138,9 +138,22 @@ div:has([data-testid$="-follow"], [data-testid$="-unfollow"]) > .twblock-btn-con
   height: 36px;
 }
 
-/* 色はヘッダーの ⋯ と同じ --x-fg-tertiary（classic でもヘッダーのアイコンは ⋯ と同じ色だった） */
+/* 色は下の段と同じ --x-fg-secondary。ヘッダーの ⋯ も同じ色にそろえる（X の既定の
+   --x-fg-tertiary は暗くて見えにくい。classic でもヘッダーのアイコンは全部同じ色だった）。
+   ⋯ の印は content.js が付ける。ホバーの色は X のまま */
 .twblock-btn-container.twblock-tweet.twblock-xweb .twblock-btn:not(:hover):not(.twblock-success) {
-  color: var(--x-fg-tertiary, currentColor);
+  color: var(--x-fg-secondary, currentColor);
+}
+
+button[data-twblock-more]:not(:hover) {
+  color: var(--x-fg-secondary, currentColor);
+}
+
+/* ⋯ を下の共有と同じ列に置く。⋯（32px）の行の右の余白は一覧が 5px（-me-[5px]）、会話の本体が
+   2px（-me-0.5）で、どちらも ⋯ の中心が共有（36px）の中心より左に来る。6px にしてそろえる。
+   こちらのボタンは同じ行にあるので一緒に動き、右の -2px で Grok・ブックマークの列に戻る */
+div:has(> button[data-twblock-more]) {
+  margin-inline-end: -6px;
 }
 
 .twblock-btn-container.twblock-tweet.twblock-xweb .twblock-btn svg {
@@ -160,23 +173,17 @@ div:has([data-testid$="-follow"], [data-testid$="-unfollow"]) > .twblock-btn-con
   margin: -18px;
 }
 
-/* 会話の本体: ヘッダーに X の Grok が ⋯ と並ぶ（X はここだけ 32px の枠・16px のアイコン）。
-   一覧と同じ形（36px の枠・18.75px）にそろえ、上に並ぶ投稿の列とも合わせる。
-   ⋯ の右の余白が一覧より 3px 狭い（-me-0.5 と -me-[5px]）ので、一覧の -3px より 3px 多く
-   右へ寄せる。左の -2px で Grok との間も 36px おきにする（行の gap-1 が 4px） */
+/* 会話の本体: ヘッダーが [こちら][Grok][⋯]（X はここだけ Grok・⋯ が 32px の枠・16px）。
+   形は一覧と同じ（36px の枠・18.75px）。右の -2px で Grok との間も 36px おきにする（行の gap-1 が 4px、
+   Grok の枠は 32px） */
 .twblock-btn-container.twblock-tweet.twblock-xweb.twblock-xweb-compact {
-  margin: -10px -6px -10px -2px;
+  margin: -10px -2px -10px 0;
 }
 
-/* 同じ行の X の Grok も、一覧の Grok と同じ 18.75px・⋯ と同じ色にする
-   （Grok だけ小さく・明るく見えないように。ホバーの色は X のまま） */
+/* 同じ行の X の Grok も、一覧の Grok と同じ 18.75px にする（Grok だけ小さく見えないように） */
 div:has(> .twblock-btn-container.twblock-xweb-compact) > span:not(.twblock-btn-container) button svg {
   width: 18.75px;
   height: 18.75px;
-}
-
-div:has(> .twblock-btn-container.twblock-xweb-compact) > span:not(.twblock-btn-container) button:not(:hover) {
-  color: var(--x-fg-tertiary, currentColor);
 }
 
 /* 畳んだ投稿のバー。投稿の余白は外側の entry（px-horizontal py-vertical）が持つので、

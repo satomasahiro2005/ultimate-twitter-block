@@ -1466,15 +1466,20 @@ async function xwebHarnessTests() {
     const focal = await page.evaluate(() => {
       const a = document.querySelector('#root [data-navigation-stop] > article');
       const c = a.querySelectorAll('.twblock-btn-container');
+      const next = c[0] && c[0].nextElementSibling;
       return {
         author: a.getAttribute('data-twblock-author'), n: c.length,
-        next: c[0] && c[0].nextElementSibling.getAttribute('aria-label'),
+        // [こちら][Grok][⋯]: Grok は ⋯ のすぐ左に残す
+        grokThenMore: Boolean(next && next.querySelector('button[aria-label="Explain this post"]') &&
+          next.nextElementSibling && next.nextElementSibling.getAttribute('aria-label') === 'More'),
         compact: Boolean(c[0] && c[0].classList.contains('twblock-xweb-compact')),
+        moreMarked: Boolean(a.querySelector('button[aria-label="More"][data-twblock-more]')),
       };
     });
     check('ログイン版 x-web: 会話の本体（data-href なし）も日時のリンクから著者を取る',
-      focal.author === 'xw_user1' && focal.n === 1 && focal.next === 'More', JSON.stringify(focal));
-    check('ログイン版 x-web: 会話の本体はヘッダーの Grok と同じ形にする', focal.compact, JSON.stringify(focal));
+      focal.author === 'xw_user1' && focal.n === 1, JSON.stringify(focal));
+    check('ログイン版 x-web: 会話の本体は [こちら][Grok][⋯] の順', focal.grokThenMore && focal.compact, JSON.stringify(focal));
+    check('ログイン版 x-web: ⋯ に色をそろえるための印を付ける', focal.moreMarked, JSON.stringify(focal));
 
     await mountXweb(xwebCase('users'), '/me_myself/following');
     await settle();

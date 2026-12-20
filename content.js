@@ -2071,13 +2071,14 @@
     const buttons = createButtons(screenName);
     if (!buttons) return;
     buttons.classList.add('twblock-tweet', 'twblock-xweb');
-    // 会話の本体はヘッダーに X 自身の Grok（⋯ と同じ 32px・16px）が並ぶ。そこではそれと同じ形にする。
-    // 一覧の投稿のヘッダーは ⋯ だけなので、下の Grok・ブックマーク・共有の形に合わせる（CSS）
+    // 会話の本体はヘッダーに X 自身の Grok が ⋯ と並ぶ（Grok は幅が狭いと消える span の中）。
+    // そこでは [こちら][Grok][⋯] と、Grok を ⋯ のすぐ左に残す（本人の指定）。
+    // 一覧の投稿のヘッダーは ⋯ だけ。形はどちらも下の Grok・ブックマーク・共有に合わせる（CSS）
     const row = more.parentElement;
-    // Grok は幅が狭いと消える span に包まれている（@max-[290px]/post:hidden）
-    buttons.classList.toggle('twblock-xweb-compact', [...row.children].some((el) =>
-      el !== more && (el.tagName === 'BUTTON' || Boolean(el.querySelector('button')))));
-    row.insertBefore(buttons, more);
+    const xButtons = [...row.children].filter((el) =>
+      el !== more && (el.tagName === 'BUTTON' || Boolean(el.querySelector('button'))));
+    buttons.classList.toggle('twblock-xweb-compact', xButtons.length > 0);
+    row.insertBefore(buttons, xButtons.length ? xButtons[0] : more);
     syncContainer(buttons, screenName);
   }
 
@@ -2145,6 +2146,11 @@
       article.setAttribute(PROCESSED, '1');
       article.removeAttribute(RETRY_ATTR);
       const quoted = Boolean(article.parentElement.closest('article'));
+      // ヘッダーの ⋯ をこちらのボタンと同じ色にするための印（自分の投稿も同じ見た目にする）
+      if (!quoted) {
+        const more = findXwebMoreButton(article);
+        if (more) more.setAttribute('data-twblock-more', '');
+      }
       // 自分の投稿を他の人がリポストしたときも、リポストした人のボタンは出す
       if (!quoted) placeXwebRepostButtons(article);
       if (isMe(author)) return;
