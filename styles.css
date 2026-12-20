@@ -128,32 +128,32 @@ div:has([data-testid$="-follow"], [data-testid$="-unfollow"]) > .twblock-btn-con
    右に -3px 寄せると、こちらの2つが下の Grok・ブックマークと同じ列に並ぶ。
    変数の無い版（2026-10 のログアウト版）では行の文字色を継ぐ。
    -10px は行の高さを押し広げないため（⋯ の -my-2 と同じ考え） */
-.twblock-btn-container.twblock-xweb {
+.twblock-btn-container.twblock-tweet.twblock-xweb {
   gap: 0;
   margin: -10px -3px -10px 0;
 }
 
-.twblock-btn-container.twblock-xweb .twblock-btn {
+.twblock-btn-container.twblock-tweet.twblock-xweb .twblock-btn {
   width: 36px;
   height: 36px;
 }
 
-.twblock-btn-container.twblock-xweb .twblock-btn:not(:hover):not(.twblock-success) {
+.twblock-btn-container.twblock-tweet.twblock-xweb .twblock-btn:not(:hover):not(.twblock-success) {
   color: var(--x-fg-secondary, currentColor);
 }
 
-.twblock-btn-container.twblock-xweb .twblock-btn svg {
+.twblock-btn-container.twblock-tweet.twblock-xweb .twblock-btn svg {
   width: 18.75px;
   height: 18.75px;
 }
 
-.twblock-btn-container.twblock-xweb .twblock-btn::before {
+.twblock-btn-container.twblock-tweet.twblock-xweb .twblock-btn::before {
   width: 36px;
   height: 36px;
   margin: -18px;
 }
 
-.twblock-btn-container.twblock-xweb .twblock-btn::after {
+.twblock-btn-container.twblock-tweet.twblock-xweb .twblock-btn::after {
   width: 36px;
   height: 36px;
   margin: -18px;
@@ -163,23 +163,23 @@ div:has([data-testid$="-follow"], [data-testid$="-unfollow"]) > .twblock-btn-con
    枠と間隔はそれに合わせて [Grok][ブロック][ミュート][⋯] を 36px おきに並べる。
    アイコンは Grok（16px で枠いっぱいの絵）と同じ大きさに見えるよう、絵に余白のある
    ブロック/ミュートは一覧と同じ 18.75px にする（16px だと 12px ほどに見えて小さい） */
-.twblock-btn-container.twblock-xweb.twblock-xweb-compact {
+.twblock-btn-container.twblock-tweet.twblock-xweb.twblock-xweb-compact {
   gap: 4px;
   margin: -8px 0;
 }
 
-.twblock-btn-container.twblock-xweb.twblock-xweb-compact .twblock-btn {
+.twblock-btn-container.twblock-tweet.twblock-xweb.twblock-xweb-compact .twblock-btn {
   width: 32px;
   height: 32px;
 }
 
-.twblock-btn-container.twblock-xweb.twblock-xweb-compact .twblock-btn svg {
+.twblock-btn-container.twblock-tweet.twblock-xweb.twblock-xweb-compact .twblock-btn svg {
   width: 18.75px;
   height: 18.75px;
 }
 
-.twblock-btn-container.twblock-xweb.twblock-xweb-compact .twblock-btn::before,
-.twblock-btn-container.twblock-xweb.twblock-xweb-compact .twblock-btn::after {
+.twblock-btn-container.twblock-tweet.twblock-xweb.twblock-xweb-compact .twblock-btn::before,
+.twblock-btn-container.twblock-tweet.twblock-xweb.twblock-xweb-compact .twblock-btn::after {
   width: 32px;
   height: 32px;
   margin: -16px;
