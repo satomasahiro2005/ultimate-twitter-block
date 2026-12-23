@@ -248,6 +248,15 @@ article [data-navigation-stop] > article > .twblock-hidden-bar {
   margin-left: -4px;
 }
 
+/* 幅が狭いか名前が長いと、ボタンの分だけ「〇〇 reposted」が2行に折り返し、ボタンが行の間に
+   落ちる（390px で実測）。折り返さずに末尾を省略し、ボタンは名前のすぐ右に置く */
+div:has(> .twblock-xweb-repost) > div:has(> a[href]) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .twblock-btn-container.twblock-repost.twblock-xweb-repost .twblock-btn:not(:hover):not(.twblock-success) {
   color: var(--x-fg-secondary, currentColor);
 }

@@ -1547,6 +1547,81 @@ async function xwebHarnessTests() {
     });
     check('ログイン版 x-web: ミュートすると API を1回叩いて投稿が畳まれる', lacted.bar && lacted.calls === 1, JSON.stringify(lacted));
 
+    // x-web の j/k は [data-navigation-stop] を順にたどる。畳んだ投稿の中の見えない引用カードに
+    // 印が残っていると、そこで止まって次へ進めない。戻したら印も戻す
+    await mountXweb(xwebCase('timeline').replace(/xw_user/g, 'xw_stop'), '/home');
+    await settle();
+    const quoteOwner = await page.evaluate(() => {
+      const top = document.querySelector('#root [data-slot="embedded-tweet-frame"]').parentElement.closest('[data-navigation-stop]');
+      top.setAttribute('data-test-owner', '');
+      const a = top.querySelector(':scope > article');
+      const was = a.querySelectorAll('[data-navigation-stop]').length;
+      const btn = a.querySelector('.twblock-xweb .twblock-block');
+      btn.focus();
+      btn.click();
+      return { was };
+    });
+    await page.evaluate(() => new Promise((r) => setTimeout(r, 900)));
+    const stopsHidden = await page.evaluate(() => {
+      const top = document.querySelector('#root [data-test-owner]');
+      const out = {
+        bar: Boolean(top.querySelector(':scope > article > .twblock-hidden-bar')),
+        inner: top.querySelectorAll('[data-navigation-stop]').length,
+        own: top.hasAttribute('data-navigation-stop'),
+        focused: document.activeElement === top,
+      };
+      // 畳んだ後から引用カードが描かれても数えられない
+      const late = document.createElement('div');
+      late.innerHTML = '<div data-navigation-stop="" data-test-late><article></article></div>';
+      top.querySelector(':scope > article').appendChild(late);
+      return out;
+    });
+    await settle();
+    const lateStops = await page.evaluate(() => {
+      const top = document.querySelector('#root [data-test-owner]');
+      const n = top.querySelectorAll('[data-navigation-stop]').length;
+      top.querySelector('[data-test-late]').parentElement.remove();
+      const undo = [...top.querySelectorAll('.twblock-hidden-bar .twblock-show-btn')].pop();
+      undo.focus();
+      undo.click();
+      return n;
+    });
+    await page.evaluate(() => new Promise((r) => setTimeout(r, 900)));
+    const stopsShown = await page.evaluate(() => {
+      const top = document.querySelector('#root [data-test-owner]');
+      return {
+        bar: Boolean(top.querySelector(':scope > article > .twblock-hidden-bar')),
+        inner: top.querySelectorAll('[data-navigation-stop]').length,
+        parked: top.querySelectorAll('[data-twblock-stop]').length,
+        focused: document.activeElement === top,
+      };
+    });
+    check('ログイン版 x-web: 畳んだ投稿の中の引用カードを j/k の対象から外す',
+      quoteOwner.was > 0 && stopsHidden.bar && stopsHidden.inner === 0 && stopsHidden.own && lateStops === 0,
+      JSON.stringify({ quoteOwner, stopsHidden, lateStops }));
+    check('ログイン版 x-web: 戻すと引用カードも j/k の対象に戻る',
+      !stopsShown.bar && stopsShown.inner === quoteOwner.was && stopsShown.parked === 0, JSON.stringify(stopsShown));
+    check('ログイン版 x-web: ブロック・解除を押した後もその投稿にフォーカスが残る（j で次へ進む）',
+      stopsHidden.focused && stopsShown.focused, JSON.stringify({ stopsHidden, stopsShown }));
+
+    // 狭い幅で名前が長くても「〇〇 reposted」の行を折り返させない
+    await mountXweb(xwebCase('repost').replace(/xw_user/g, 'xw_long')
+      .replace('href="/xw_long2">Text<', 'href="/xw_long2">とても長い表示名のユーザーさんです reposted<'), '/home');
+    await settle();
+    const longName = await page.evaluate(() => {
+      const row = document.querySelector('#root [data-navigation-stop] > article').firstElementChild;
+      // X のクラス（flex items-center gap-2 / w-10 shrink-0）の分
+      row.style.cssText = 'display:flex;align-items:center;gap:8px;width:260px;font:600 13px/16px sans-serif';
+      row.firstElementChild.style.cssText = 'flex:none;width:40px';
+      const [, name, buttons] = row.children;
+      const r = row.getBoundingClientRect();
+      const n = name.getBoundingClientRect();
+      const b = buttons.getBoundingClientRect();
+      return { h: n.height, cut: name.scrollWidth > name.clientWidth, gap: b.left - n.right, over: b.right - r.right };
+    });
+    check('ログイン版 x-web: 長い名前のリポスト行は1行のまま、ボタンは名前のすぐ右で行からはみ出さない',
+      longName.h <= 20 && longName.cut && Math.abs(longName.gap - 4) < 0.6 && longName.over < 0.6, JSON.stringify(longName));
+
     // x-web の ⋯ メニュー（base-ui）は #layers でなく body 直下のポータルに出る。
     // 使う人が開いたときに Block/Mute のアイコンを拾って、ボタンを X のアイコンに差し替える
     await mountXweb(xwebCase('timeline'), '/home');

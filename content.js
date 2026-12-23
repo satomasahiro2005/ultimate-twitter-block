@@ -11,6 +11,9 @@
   const RETRY_ATTR = 'data-twblock-retry';
   const HIDDEN_LAYER_ATTR = 'data-twblock-hidden-layer';
   const COLLAPSED_ATTR = 'data-twblock-collapsed';
+  // x-web の j/k が止まる場所の印と、畳んでいる間それを預かっておく印
+  const XWEB_STOP_ATTRS = ['data-timeline-entry', 'data-navigation-stop'];
+  const PARKED_STOP_ATTR = 'data-twblock-stop';
   const MAX_TWEET_RETRIES = 5;
   const RESERVED_PATHS = new Set([
     'home', 'explore', 'search', 'notifications', 'messages',
@@ -1321,6 +1324,7 @@
       upgradeBtn.addEventListener('click', async (e) => {
         e.preventDefault();
         e.stopPropagation();
+        const post = bar.closest('article');
         upgradeBtn.disabled = true;
         upgradeBtn.textContent = '…';
 
@@ -1343,6 +1347,7 @@
           syncButtons(screenName);
           showToast(msg('toastBlocked', screenName));
           refreshHiddenForUser(screenName);
+          keepPostFocus(post);
         } else {
           upgradeBtn.disabled = false;
           upgradeBtn.textContent = msg('switchToBlockLabel');
@@ -1356,6 +1361,7 @@
     undoBtn.addEventListener('click', async (e) => {
       e.preventDefault();
       e.stopPropagation();
+      const post = bar.closest('article');
       undoBtn.disabled = true;
       undoBtn.textContent = '…';
 
@@ -1365,6 +1371,7 @@
         syncButtons(screenName);
         showToast(result.success ? msg(undoToastKey, screenName) : msg('toastStateSynced', screenName));
         refreshHiddenForUser(screenName);
+        keepPostFocus(post);
       } else {
         undoBtn.disabled = false;
         undoBtn.textContent = undoLabel;
@@ -1411,6 +1418,37 @@
       if (child.classList && child.classList.contains('twblock-hidden-bar')) continue;
       child.style.display = hidden ? 'none' : '';
     }
+    if (hidden) parkInnerStops(el);
+    else restoreInnerStops(el);
+  }
+
+  // x-web の j/k は印の付いた要素を順にたどり、投稿の中の引用カードも1つに数える。
+  // 畳んだ投稿の引用カードは display:none なので、位置が 0 と測られて画面が少し上へずれ、
+  // フォーカスも移らず、何度押しても次へ進めない。畳んでいる間だけ印を外しておく
+  function parkInnerStops(el) {
+    for (const attr of XWEB_STOP_ATTRS) {
+      el.querySelectorAll('[' + attr + ']').forEach((stop) => {
+        stop.setAttribute(PARKED_STOP_ATTR, attr);
+        stop.removeAttribute(attr);
+      });
+    }
+  }
+
+  function restoreInnerStops(el) {
+    el.querySelectorAll('[' + PARKED_STOP_ATTR + ']').forEach((stop) => {
+      stop.setAttribute(stop.getAttribute(PARKED_STOP_ATTR), '');
+      stop.removeAttribute(PARKED_STOP_ATTR);
+    });
+  }
+
+  // 押したボタンは畳む・戻すと消え、フォーカスが body に落ちる。そのままだと x-web の j/k は
+  // 画面の一番上の投稿から数え直すので、操作した投稿にフォーカスを残す
+  function keepPostFocus(article) {
+    if (!article || !article.isConnected) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && !article.contains(active)) return;
+    const target = isXwebArticle(article) ? article.parentElement : article;
+    target.focus({ preventScroll: true });
   }
 
   function hideElement(el, screenName) {
@@ -1659,7 +1697,11 @@
       }
 
       // 該当ユーザーの投稿（引用RT含む）をまとめて畳む
-      setTimeout(() => refreshHiddenForUser(screenName), 300);
+      const post = btn.closest('article');
+      setTimeout(() => {
+        refreshHiddenForUser(screenName);
+        keepPostFocus(post);
+      }, 300);
     });
 
     return btn;
@@ -1999,12 +2041,13 @@
   //   ログアウト版（〜2026-10）: [data-timeline-entry]
   //   ログイン版（2026-12 実測）: [data-navigation-stop]（一覧は role="article"、
   //     引用は data-slot="embedded-tweet-frame"、会話の本体は data-href なし）
-  const XWEB_ENTRY_SELECTOR = '[data-timeline-entry], [data-navigation-stop]';
-  const XWEB_ARTICLE_SELECTOR = '[data-timeline-entry] > article, [data-navigation-stop] > article';
+  // 畳んだ投稿の中の引用カードは、この印を PARKED_STOP_ATTR に預けている（parkInnerStops）
+  const XWEB_ENTRY_SELECTOR = ':is([data-timeline-entry], [data-navigation-stop], [' + PARKED_STOP_ATTR + '])';
+  const XWEB_ARTICLE_SELECTOR = XWEB_ENTRY_SELECTOR + ' > article';
   const STATUS_PATH_RE = /^\/([A-Za-z0-9_]{1,15})\/status\/\d+$/;
 
   function isXwebEntry(el) {
-    return Boolean(el && (el.hasAttribute('data-timeline-entry') || el.hasAttribute('data-navigation-stop')));
+    return Boolean(el && el.matches(XWEB_ENTRY_SELECTOR));
   }
 
   function isXwebArticle(article) {
@@ -2175,6 +2218,9 @@
       const quotedAuthor = article.getAttribute(QUOTED_ATTR);
       if (quotedAuthor) placeXwebQuotedButtons(article, quotedAuthor);
     });
+
+    // 畳んだ後から描かれた引用カードの分
+    document.querySelectorAll(XWEB_ARTICLE_SELECTOR + '[' + COLLAPSED_ATTR + ']').forEach(parkInnerStops);
   }
 
   // ---- x-web: ユーザー行・プロフィールの操作行・ホバーカード ----
